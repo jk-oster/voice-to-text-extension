@@ -169,7 +169,14 @@ async function transcribeWithApi(blob: Blob): Promise<string> {
     const formFields = (await loadFromExtStorage('formFields')) ?? defaultConf.formFields;
 
     const formData = new FormData();
-    formData.append('file', blob, 'audio.wav');
+    const extension = blob.type.includes('ogg')
+        ? 'ogg'
+        : blob.type.includes('wav')
+          ? 'wav'
+          : blob.type.includes('mp4')
+            ? 'mp4'
+            : 'webm';
+    formData.append('file', blob, `audio.${extension}`);
     formFields.forEach(({ key, value }) => {
         formData.append(key, value);
     });

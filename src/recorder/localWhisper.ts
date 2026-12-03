@@ -54,7 +54,10 @@ export async function decodeAudioBlob(blob: Blob): Promise<Float32Array> {
             return audioBuffer.getChannelData(0).slice();
         }
 
-        const frameCount = Math.max(1, Math.ceil(audioBuffer.duration * TARGET_SAMPLE_RATE));
+        const frameCount = Math.max(
+            1,
+            Math.ceil((audioBuffer.length * TARGET_SAMPLE_RATE) / audioBuffer.sampleRate),
+        );
         const offlineContext = new OfflineAudioContext(1, frameCount, TARGET_SAMPLE_RATE);
         const source = offlineContext.createBufferSource();
         source.buffer = audioBuffer;

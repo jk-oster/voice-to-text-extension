@@ -26,7 +26,9 @@ class AudioRecorder {
             };
 
             this.mediaRecorder.onstop = () => {
-                const audioBlob = new Blob(this.recordedChunks, { type: 'audio/wav' });
+                const mimeType =
+                    this.mediaRecorder?.mimeType || this.recordedChunks[0]?.type || 'audio/webm';
+                const audioBlob = new Blob(this.recordedChunks, { type: mimeType });
                 window.dispatchEvent(
                     new CustomEvent<Blob>(ACTIONS.audioBlobAvailable, { detail: audioBlob }),
                 );
