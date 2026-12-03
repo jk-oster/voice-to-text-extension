@@ -212,7 +212,7 @@
                     <!-- Input for the Whisper API key (bearer token) -->
                     <div class="mb-6">
                         <label for="apiKey" class="block mb-2 text-sm font-medium text-gray-900 dark:text-gray-300">
-                            Transcription API key (* required)
+                            Transcription API key (required unless local transcription is enabled)
                         </label>
                         <input type="password" id="apiKey" name="apiKey" value=""
                             placeholder="sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
@@ -305,6 +305,73 @@
                             class="shadow-sm bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500 dark:shadow-sm-light" />
                     </div>
 
+                </fieldset>
+
+                <fieldset class="mt-4">
+                    <h2 id="local-transcription">
+                        <legend class="text-4xl mb-6 font-extrabold dark:text-white">
+                            Local transcription
+                        </legend>
+                    </h2>
+
+                    <div class="mb-6">
+                        <label for="useLocalWhisper" class="inline-flex relative items-center mr-5 cursor-pointer">
+                            <input type="checkbox" id="useLocalWhisper" name="useLocalWhisper" class="sr-only peer" />
+                            <div
+                                class="w-11 h-6 bg-gray-200 rounded-full peer dark:bg-gray-700 peer-focus:ring-4 peer-focus:ring-blue-500 dark:peer-focus:ring-blue-500 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-500">
+                            </div>
+                            <span class="ml-3 text-sm font-medium text-gray-900 dark:text-gray-300">
+                                Run Whisper locally in the browser
+                            </span>
+                        </label>
+                        <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                            No API key and no audio upload. The selected model is downloaded once and cached by the browser.
+                        </p>
+                    </div>
+
+                    <div id="local-whisper-options">
+                        <div class="mb-6">
+                            <label for="localWhisperModel" class="block mb-2 text-sm font-medium text-gray-900 dark:text-gray-300">
+                                Whisper model
+                            </label>
+                            <select id="localWhisperModel" name="localWhisperModel"
+                                class="shadow-sm bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500 dark:shadow-sm-light">
+                                <option value="onnx-community/whisper-tiny">Tiny (~41 MB, fastest)</option>
+                                <option value="onnx-community/whisper-base">Base (~77 MB, recommended)</option>
+                                <option value="onnx-community/whisper-small">Small (~325 MB, most accurate)</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-6">
+                            <label for="localWhisperLanguage" class="block mb-2 text-sm font-medium text-gray-900 dark:text-gray-300">
+                                Language
+                            </label>
+                            <select id="localWhisperLanguage" name="localWhisperLanguage"
+                                class="shadow-sm bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500 dark:shadow-sm-light">
+                                <option value="auto">Auto-detect</option>
+                                <option value="en">English</option>
+                                <option value="de">German</option>
+                                <option value="fr">French</option>
+                                <option value="es">Spanish</option>
+                                <option value="it">Italian</option>
+                                <option value="pt">Portuguese</option>
+                                <option value="nl">Dutch</option>
+                                <option value="pl">Polish</option>
+                                <option value="ru">Russian</option>
+                                <option value="uk">Ukrainian</option>
+                                <option value="tr">Turkish</option>
+                                <option value="ja">Japanese</option>
+                                <option value="zh">Chinese</option>
+                                <option value="ko">Korean</option>
+                                <option value="ar">Arabic</option>
+                                <option value="hi">Hindi</option>
+                            </select>
+                        </div>
+
+                        <p class="mb-2 text-sm text-gray-500 dark:text-gray-400">
+                            The first local transcription downloads the selected model (41–325 MB). Inference uses ONNX Runtime WebAssembly, so record short prompts for the best experience.
+                        </p>
+                    </div>
                 </fieldset>
 
                 <fieldset class="mt-4">

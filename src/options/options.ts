@@ -6,6 +6,7 @@ import type { ExtensionConfig } from '../types.js';
 let config: ExtensionConfig = defaultConfig;
 const inputs = document.querySelectorAll<HTMLInputElement>('input');
 const textareas = document.querySelectorAll<HTMLTextAreaElement>('textarea');
+const selects = document.querySelectorAll<HTMLSelectElement>('select');
 
 function inIframe(): boolean {
     try {
@@ -40,12 +41,16 @@ function set(path = '', nestedObj: Record<string, unknown>, value: unknown): voi
 }
 
 function save(): void {
-    for (const element of [...inputs, ...textareas]) {
+    for (const element of [...inputs, ...textareas, ...selects]) {
         if (!element.name) continue;
 
         if (element instanceof HTMLInputElement && element.type === 'checkbox') {
             set(element.name, config as unknown as Record<string, unknown>, element.checked);
-        } else if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
+        } else if (
+            element instanceof HTMLInputElement ||
+            element instanceof HTMLTextAreaElement ||
+            element instanceof HTMLSelectElement
+        ) {
             set(element.name, config as unknown as Record<string, unknown>, element.value);
         }
     }
@@ -62,8 +67,10 @@ window.addEventListener('DOMContentLoaded', async () => {
     advancedDisplaySettings?.addEventListener('click', toggleHidden('#advanced-display-settings'));
     const showButton = document.getElementById('showButton');
     showButton?.addEventListener('click', toggleHidden('#injectRecordButtonUrlsField'));
+    const useLocalWhisper = document.getElementById('useLocalWhisper');
+    useLocalWhisper?.addEventListener('click', toggleHidden('#local-whisper-options'));
 
-    for (const element of [...inputs, ...textareas]) {
+    for (const element of [...inputs, ...textareas, ...selects]) {
         if (!element.name) continue;
 
         const value = get(element.name, config as unknown as Record<string, unknown>);
@@ -71,9 +78,13 @@ window.addEventListener('DOMContentLoaded', async () => {
         if (element instanceof HTMLInputElement && element.type === 'checkbox') {
             element.checked = Boolean(value);
             element.addEventListener('click', save);
-        } else if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
+        } else if (
+            element instanceof HTMLInputElement ||
+            element instanceof HTMLTextAreaElement ||
+            element instanceof HTMLSelectElement
+        ) {
             element.value = value == null ? '' : String(value);
-            element.addEventListener('input', save);
+            element.addEventListener(element instanceof HTMLSelectElement ? 'change' : 'input', save);
         }
     }
 
@@ -85,6 +96,9 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
     if (config.showButton) {
         toggleHidden('#injectRecordButtonUrlsField')();
+    }
+    if (!config.useLocalWhisper) {
+        toggleHidden('#local-whisper-options')();
     }
 
     const allowRecoringElem = document.getElementById('allowRecording') as HTMLInputElement | null;

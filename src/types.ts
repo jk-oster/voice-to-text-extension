@@ -41,6 +41,9 @@ export interface ExtensionConfig {
     showButtonSelectedUrls: boolean;
     defaultInputQuerySelector: string[];
     injectRecordButtonUrls: string;
+    useLocalWhisper: boolean;
+    localWhisperModel: string;
+    localWhisperLanguage: string;
     status: StatusMap;
 }
 

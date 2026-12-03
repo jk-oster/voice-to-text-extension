@@ -6,14 +6,17 @@ import {
 import { getBadgeService } from '../background-services/BadgeService.js';
 import { fetchWithTimeout } from '../fetch.js';
 import { loadExtStorage, loadFromExtStorage } from '../storage.js';
-import { STATUS, ACTIONS, config as defaultConf } from '../config.js';
+import { STATUS, ACTIONS, COLORS, config as defaultConf } from '../config.js';
 import type { StatusInfo } from '../types.js';
 import recorder from '../recorder.js';
+import { decodeAudioBlob, transcribeLocally } from './localWhisper.js';
 
 console.log('Voice Extension Recorder iFrame loaded');
 
 void injectStyles();
 let config = defaultConf;
+let transcribing = false;
+let lastProgress = -1;
 const recordButton = document.querySelector('button');
 const img = document.querySelector('img');
 
@@ -50,8 +53,8 @@ void (async () => {
     addEventListener(ACTIONS.audioBlobAvailable, (event: Event) => {
         const blob = (event as CustomEvent<Blob>).detail;
         console.log(ACTIONS.audioBlobAvailable, blob);
-        console.log('sending audio data to whisper api');
-        void sendToWhisperAPI(blob);
+        console.log('sending audio data for transcription');
+        void transcribeAudio(blob);
     });
 
     addEventListener(ACTIONS.fetching, (event: Event) => {
@@ -61,9 +64,17 @@ void (async () => {
 })();
 
 async function toggleRecording(): Promise<void> {
-    if (await checkApiKey()) {
+    if (transcribing) return;
+    if (await canTranscribe()) {
         await recorder.toggleRecording();
     }
+}
+
+async function canTranscribe(): Promise<boolean> {
+    const useLocalWhisper =
+        (await loadFromExtStorage('useLocalWhisper')) ?? defaultConf.useLocalWhisper;
+    if (useLocalWhisper) return true;
+    return checkApiKey();
 }
 
 async function checkApiKey(): Promise<boolean> {
@@ -102,58 +113,111 @@ async function injectStyles(): Promise<void> {
 function setStatus(status: StatusInfo): void {
     img!.src = getExtResUrl(status.img);
     recordButton!.style.background = status.color;
+    setBadge(status);
+}
+
+function setBadge(status: StatusInfo): void {
     void getBadgeService()
         .setStatus(status)
         .catch((error: unknown) => console.warn('Could not update the extension badge', error));
 }
 
-async function sendToWhisperAPI(blob: Blob): Promise<void> {
+function setProgress(percent: number): void {
+    const rounded = Math.round(percent);
+    if (rounded === lastProgress) return;
+    lastProgress = rounded;
+
+    setBadge({
+        text: `${rounded}%`,
+        color: COLORS.orange,
+        img: STATUS.fetching.img,
+    });
+}
+
+async function transcribeAudio(blob: Blob): Promise<void> {
+    if (transcribing) return;
+    transcribing = true;
+    lastProgress = -1;
+    dispatchWindowMessage(ACTIONS.fetching, true);
+
     try {
-        const apiKey = await loadFromExtStorage('apiKey');
-        const apiUrl = (await loadFromExtStorage('apiUrl')) ?? defaultConf.apiUrl;
-        const formFields = (await loadFromExtStorage('formFields')) ?? defaultConf.formFields;
+        const useLocalWhisper =
+            (await loadFromExtStorage('useLocalWhisper')) ?? defaultConf.useLocalWhisper;
+        const text = useLocalWhisper
+            ? await transcribeWithLocalWhisper(blob)
+            : await transcribeWithApi(blob);
 
-        const formData = new FormData();
-        formData.append('file', blob, 'audio.wav');
-        formFields.forEach(({ key, value }) => {
-            formData.append(key, value);
-        });
-
-        dispatchWindowMessage(ACTIONS.fetching, true);
-
-        const options: RequestInit = {
-            headers: {
-                Authorization: `Bearer ${apiKey}`,
-            },
-            method: 'POST',
-            body: formData,
-        };
-
-        console.log('Sending audio data to Whisper API:', options);
-
-        const response = await fetchWithTimeout(apiUrl, options, 60000);
-        dispatchWindowMessage(ACTIONS.fetching, false);
-
-        if (!response.ok) {
-            const errorBody = await response.text();
-            throw new Error(
-                `Transcription failed: HTTP ${response.status} ${response.statusText} - ${errorBody}`,
-            );
-        }
-
-        const data = (await response.json()) as { text?: string };
-
-        if (data.text) {
-            console.log('Transcript:', data.text);
-            window.parent.postMessage({ action: ACTIONS.transcriptReady, text: data.text }, '*');
-            copyTextToClipboard(data.text);
+        if (text) {
+            deliverTranscript(text);
         }
     } catch (error) {
-        dispatchWindowMessage(ACTIONS.fetching, false);
-        console.warn('Error sending audio data to Whisper API:', error);
+        console.warn('Transcription failed:', error);
     } finally {
+        transcribing = false;
+        dispatchWindowMessage(ACTIONS.fetching, false);
         dispatchWindowMessage(ACTIONS.resetRecording);
     }
+}
+
+async function transcribeWithApi(blob: Blob): Promise<string> {
+    const apiKey = await loadFromExtStorage('apiKey');
+    if (!apiKey) {
+        throw new Error('No transcription API key configured');
+    }
+
+    const apiUrl = (await loadFromExtStorage('apiUrl')) ?? defaultConf.apiUrl;
+    const formFields = (await loadFromExtStorage('formFields')) ?? defaultConf.formFields;
+
+    const formData = new FormData();
+    formData.append('file', blob, 'audio.wav');
+    formFields.forEach(({ key, value }) => {
+        formData.append(key, value);
+    });
+
+    const options: RequestInit = {
+        headers: {
+            Authorization: `Bearer ${apiKey}`,
+        },
+        method: 'POST',
+        body: formData,
+    };
+
+    console.log('Sending audio data to Whisper API', {
+        apiUrl,
+        formFields: formFields.map(({ key }) => key),
+    });
+
+    const response = await fetchWithTimeout(apiUrl, options, 60000);
+
+    if (!response.ok) {
+        const errorBody = await response.text();
+        throw new Error(
+            `Transcription failed: HTTP ${response.status} ${response.statusText} - ${errorBody}`,
+        );
+    }
+
+    const data = (await response.json()) as { text?: string };
+    return data.text?.trim() ?? '';
+}
+
+async function transcribeWithLocalWhisper(blob: Blob): Promise<string> {
+    const modelId =
+        (await loadFromExtStorage('localWhisperModel')) ?? defaultConf.localWhisperModel;
+    const language =
+        (await loadFromExtStorage('localWhisperLanguage')) ?? defaultConf.localWhisperLanguage;
+
+    const audio = await decodeAudioBlob(blob);
+    return transcribeLocally(audio, {
+        modelId,
+        language,
+        onProgress: setProgress,
+    });
+}
+
+function deliverTranscript(text: string): void {
+    console.log('Transcript:', text);
+    window.parent.postMessage({ action: ACTIONS.transcriptReady, text }, '*');
+    copyTextToClipboard(text);
 }
 
 function copyTextToClipboard(text: string): void {

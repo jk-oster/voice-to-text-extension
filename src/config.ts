@@ -3,7 +3,7 @@ import type { ExtensionConfig, PageOption, StatusMap } from './types.js';
 /**
  * Bump this whenever the storage schema changes so existing installs run the migration.
  */
-export const MIGRATION = '0.1.1';
+export const MIGRATION = '0.2.0';
 
 export const COLORS = {
     blue: '#236dc9',
@@ -134,6 +134,9 @@ center; cursor: pointer;`,
         '[role="textbox"]',
     ],
     injectRecordButtonUrls: 'chat.openai.com,chatgpt.com',
+    useLocalWhisper: false,
+    localWhisperModel: 'onnx-community/whisper-base',
+    localWhisperLanguage: 'auto',
     status: STATUS,
 };
 
