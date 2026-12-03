@@ -1,35 +1,37 @@
+import type { ExtensionConfig, StatusMap } from './types.js';
+
 export const COLORS = {
-    blue: "#236dc9",
-    red: "#d53032",
-    yellow: "#ffe834",
-    green: "#8fce00",
-    gray: "#444444",
+    blue: '#236dc9',
+    red: '#d53032',
+    yellow: '#ffe834',
+    green: '#8fce00',
+    gray: '#444444',
     violet: '#ab68ff',
     orange: '#ff8c00',
 };
 
-export const STATUS = {
+export const STATUS: StatusMap = {
     stop: {
-        text: "🎙️",
+        text: '🎙️',
         color: COLORS.violet,
-        img: 'assets/micro.svg'
+        img: 'assets/micro.svg',
     },
     start: {
-        text: "⏹",
+        text: '⏹',
         color: COLORS.red,
-        img: 'assets/puff.svg'
+        img: 'assets/puff.svg',
     },
     offline: {
-        text: "🎙️",
+        text: '🎙️',
         color: COLORS.gray,
         img: 'assets/micro.svg',
     },
     fetching: {
-        text: "⌛",
+        text: '⌛',
         color: COLORS.orange,
         img: 'assets/oval.svg',
-    }
-}
+    },
+};
 
 export const ACTIONS = {
     toggleRecording: 'toggleRecording',
@@ -44,9 +46,12 @@ export const ACTIONS = {
     resetRecording: 'resetRecording',
     fetching: 'fetching',
     transcriptReady: 'transcriptReady',
-}
+};
 
-export const config = {
+export type Action = (typeof ACTIONS)[keyof typeof ACTIONS];
+
+export const config: ExtensionConfig = {
+    // Kept with the original spelling for storage compatibility.
     allowRecoring: false,
     allowClipboard: false,
     customEndpoint: false,
@@ -57,7 +62,7 @@ export const config = {
     formFields: [
         {
             key: 'model',
-            value: 'whisper-1'
+            value: 'whisper-1',
         },
     ],
     btnCss: `background-color: ${COLORS.violet}; 
@@ -81,10 +86,10 @@ center; cursor: pointer;`,
         'textarea',
         '[contenteditable]',
         'input',
-        '[role="textbox"]'
+        '[role="textbox"]',
     ],
     injectRecordButtonUrls: 'chat.openai.com,chatgpt.com',
     status: STATUS,
-}
+};
 
 export default config;

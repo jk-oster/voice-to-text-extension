@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && npm run zip",
+    "check-types": "tsc --noEmit",
+    "build": "npm run check-types && vite build && npm run zip",
     "zip": "zip -r dist.zip dist/",
     "post-version": "git push && git push --tags",
     "version-patch": "npm version patch --force -m \"[RELEASE] patch version %s\"",

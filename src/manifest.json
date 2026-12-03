@@ -35,13 +35,13 @@
   "content_scripts": [
     {
       "matches": ["https://*/*", "http://*/*"],
-      "js": ["src/content-scripts/content.js"]
+      "js": ["src/content-scripts/content.ts"]
     }
   ],
 
   "background": {
-    "{{chrome}}.service_worker": "src/background.js",
-    "{{firefox}}.scripts": ["src/background.js"]
+    "{{chrome}}.service_worker": "src/background.ts",
+    "{{firefox}}.scripts": ["src/background.ts"]
   },
   "options_page": "src/options/options.html",
   "web_accessible_resources": [
