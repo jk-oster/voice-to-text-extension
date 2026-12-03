@@ -18,7 +18,7 @@ Browser extension (Chrome MV3 + Firefox MV2) that records speech and inserts the
 - `src/background.ts` — service worker: runs storage migrations, routes toolbar/`Ctrl+Shift+K` commands to the active tab, and registers `BadgeService`.
 - `src/storage.ts` — typed `storage.sync` helpers plus `migrate()` / `runMigration()`. `MIGRATION` in `src/config.ts` gates migrations.
 - `src/background-services/BadgeService.ts` — `@webext-core/proxy-service` service. Badge updates from the recorder iframe go through this proxy instead of raw messages.
-- `src/content-scripts/content.ts` — injected on every http(s) page. Always injects the recorder iframe, uses `pageOptions` from `config.ts` to decide visibility and input selectors, and inserts the returned transcript.
+- `src/content-scripts/content.ts` — injected on every http(s) page. Always injects the recorder iframe, forwards toolbar/`Ctrl+Shift+K` toggle commands into it, uses `pageOptions` from `config.ts` to decide visibility and input selectors, and inserts the returned transcript.
 - `src/recorder/recorder.html` + `src/recorder/transcription.ts` + `src/recorder.ts` — the recorder iframe. Microphone access and the transcription `fetchWithTimeout` call happen here, not in the background.
 - `src/options/options.ts` — settings page; saves every input change to `storage.sync`.
 - `src/config.ts` — defaults, `ACTIONS` message vocabulary, `pageOptions` (regex + per-site selectors), `getPageOption`, `matchesUrlEntry`.
@@ -32,6 +32,7 @@ Browser extension (Chrome MV3 + Firefox MV2) that records speech and inserts the
 - `public/` is copied to `dist/<target>/` root. In built pages reference assets root-relative (`/assets/...`); relative paths resolve under `dist/<target>/src/options/` and break.
 - `src/manifest.json` uses `{{chrome}}` / `{{firefox}}` keys templated by the Vite plugin; name, description, and version are merged from `package.json`. Manifest paths stay source-relative in `dist/`.
 - Firefox uses MV2: `browser_action` (no popup unless the file exists), string-form `web_accessible_resources`, and `browser_specific_settings.gecko.id`. Don't reuse Chrome-only manifest fields.
+- Toggle commands travel background → content script (`tabs.sendMessage`) → recorder iframe (`window.postMessage`). Use `getExtOrigin()` for extension origins; `new URL('chrome-extension://…').origin` can be `"null"`.
 - `@` resolves to `src/` (see `vite.config.js`), though existing imports are relative.
 
 ## Release

@@ -65,6 +65,13 @@ export function getExtResUrl(pagePath: string): string {
 }
 
 /**
+ * Gets the extension's origin, e.g. chrome-extension://<id> or moz-extension://<id>.
+ */
+export function getExtOrigin(): string {
+    return browser.runtime.getURL('').replace(/\/$/, '');
+}
+
+/**
  * (BG only) Gets the ID of the last focused tab in the browser.
  */
 export async function getLastFocusedTabId(): Promise<number | undefined> {
@@ -148,23 +155,6 @@ export async function sendToAllTabsMatching(
     } catch (error) {
         console.log(error);
     }
-}
-
-/**
- * Adds a listener for extension messages with a specified action.
- */
-export function addExtensionMessageActionListener<TData = unknown>(
-    action: string,
-    responseFn: ((data: TData, sender: browser.Runtime.MessageSender) => unknown) | null = () => undefined,
-): void {
-    browser.runtime.onMessage.addListener(async (message: unknown, sender: browser.Runtime.MessageSender) => {
-        if (!message || typeof message !== 'object' || !('action' in message)) return;
-        const typedMessage = message as ExtensionMessage<TData>;
-        if (typedMessage.action !== action) return;
-        if (responseFn === null) return;
-
-        return responseFn((typedMessage.data ?? typedMessage) as TData, sender);
-    });
 }
 
 /**

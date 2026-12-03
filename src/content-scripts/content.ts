@@ -1,14 +1,32 @@
+import browser from 'webextension-polyfill';
 import defaultConfig, { ACTIONS, getPageOption, matchesUrlEntry } from '../config.js';
-import { getExtResUrl } from '../service.js';
+import { getExtOrigin, getExtResUrl } from '../service.js';
 import { loadFromExtStorage } from '../storage.js';
 
-void injectRecorderIframe();
+let recorderIframe: HTMLIFrameElement | null = null;
+let recorderLoaded = false;
+let pendingToggle = false;
+
+void injectRecorderIframe()
+    .then((iframe) => {
+        recorderIframe = iframe;
+        iframe.addEventListener('load', () => {
+            recorderLoaded = true;
+            if (pendingToggle) {
+                pendingToggle = false;
+                postToggleToRecorder();
+            }
+        });
+    })
+    .catch((error) => console.warn('Could not inject the recorder iframe', error));
+
+browser.runtime.onMessage.addListener((message: unknown) => {
+    if (!isToggleRecordingMessage(message)) return;
+    requestToggleRecording();
+});
 
 window.addEventListener('message', (event: MessageEvent) => {
-    const url = getExtResUrl('src/recorder/recorder.html');
-    const origin = new URL(url).origin;
-
-    if (event.origin !== origin) return;
+    if (event.origin !== getExtOrigin()) return;
 
     const data = event.data as { action?: string; text?: string };
     if (data.action === ACTIONS.transcriptReady && data.text) {
@@ -25,6 +43,31 @@ window.addEventListener('focusin', (event: FocusEvent) => {
 
     lastFocusedElement = target;
 });
+
+function isToggleRecordingMessage(message: unknown): boolean {
+    return Boolean(
+        message &&
+            typeof message === 'object' &&
+            'action' in message &&
+            (message as { action?: unknown }).action === ACTIONS.toggleRecording,
+    );
+}
+
+function requestToggleRecording(): void {
+    if (recorderLoaded) {
+        postToggleToRecorder();
+        return;
+    }
+    pendingToggle = true;
+}
+
+function postToggleToRecorder(): void {
+    if (!recorderIframe?.contentWindow) return;
+    recorderIframe.contentWindow.postMessage(
+        { action: ACTIONS.toggleRecording },
+        getExtOrigin(),
+    );
+}
 
 async function injectRecorderIframe(): Promise<HTMLIFrameElement> {
     const url = getExtResUrl('src/recorder/recorder.html');

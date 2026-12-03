@@ -1,7 +1,6 @@
 import {
     getExtResUrl,
     dispatchWindowMessage,
-    addExtensionMessageActionListener,
     openOptionsPage,
 } from '../service.js';
 import { getBadgeService } from '../background-services/BadgeService.js';
@@ -27,16 +26,15 @@ setStatus(STATUS.stop);
 void (async () => {
     config = { ...defaultConf, ...(await loadExtStorage()) };
 
-    recordButton.addEventListener('click', async () => {
-        if (await checkApiKey()) {
-            await recorder.toggleRecording();
-        }
+    recordButton.addEventListener('click', () => {
+        void toggleRecording();
     });
 
-    addExtensionMessageActionListener(ACTIONS.toggleRecording, async () => {
-        if (await checkApiKey()) {
-            await recorder.toggleRecording();
-        }
+    window.addEventListener('message', (event: MessageEvent) => {
+        if (event.source !== window.parent) return;
+        const data = event.data as { action?: string };
+        if (data?.action !== ACTIONS.toggleRecording) return;
+        void toggleRecording();
     });
 
     addEventListener(ACTIONS.startedRecording, () => {
@@ -61,6 +59,12 @@ void (async () => {
         setStatus(fetching ? STATUS.fetching : STATUS.stop);
     });
 })();
+
+async function toggleRecording(): Promise<void> {
+    if (await checkApiKey()) {
+        await recorder.toggleRecording();
+    }
+}
 
 async function checkApiKey(): Promise<boolean> {
     const apiKey = await loadFromExtStorage('apiKey');
