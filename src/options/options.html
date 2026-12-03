@@ -337,13 +337,13 @@
                             <select id="localWhisperModel" name="localWhisperModel"
                                 class="shadow-sm bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500 dark:shadow-sm-light">
                                 <optgroup label="Whisper">
-                                    <option value="onnx-community/whisper-tiny">Tiny (41 MB, fastest)</option>
-                                    <option value="onnx-community/whisper-base">Base (77 MB, default)</option>
-                                    <option value="onnx-community/whisper-small">Small (325 MB, most accurate)</option>
+                                    <option value="onnx-community/whisper-tiny">Whisper Tiny (41 MB, fastest)</option>
+                                    <option value="onnx-community/whisper-base">Whisper Base (77 MB, default)</option>
+                                    <option value="onnx-community/whisper-small">Whisper Small (325 MB, most accurate)</option>
                                 </optgroup>
                                 <optgroup label="Moonshine (English, short prompts)">
-                                    <option value="onnx-community/moonshine-tiny-ONNX">Tiny (~27 MB)</option>
-                                    <option value="onnx-community/moonshine-base-ONNX">Base (~60 MB)</option>
+                                    <option value="onnx-community/moonshine-tiny-ONNX">Moonshine Tiny (~27 MB)</option>
+                                    <option value="onnx-community/moonshine-base-ONNX">Moonshine Base (~60 MB)</option>
                                 </optgroup>
                             </select>
                             <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
@@ -362,7 +362,7 @@
                                 <option value="webgpu">GPU / WebGPU (experimental)</option>
                             </select>
                             <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                                Auto uses WebGPU only where the model config prefers it and falls back to WebAssembly.
+                                Auto picks the faster device for the selected model and falls back to WebAssembly.
                             </p>
                         </div>
 
