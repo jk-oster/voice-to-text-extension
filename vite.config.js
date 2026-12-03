@@ -1,4 +1,5 @@
 import { resolve } from "path";
+import { existsSync } from "node:fs";
 import { defineConfig } from "vite";
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,6 +10,11 @@ const _dirname = typeof __dirname !== 'undefined'
     : dirname(fileURLToPath(import.meta.url));
 
 const target = process.env.TARGET || "chrome";
+
+// In WSL2 the plugin's web-ext launcher needs an explicit Chromium binary.
+const chromiumBinary =
+  process.env.CHROMIUM_BINARY ||
+  (existsSync("/usr/bin/chromium-browser") ? "/usr/bin/chromium-browser" : undefined);
 
 
 function generateManifest() {
@@ -38,7 +44,8 @@ export default defineConfig({
             browser: target,
             manifest: generateManifest,
             watchFilePaths: ["package.json", "manifest.json"],
-            additionalInputs: ["src/recorder/recorder.html"]
+            additionalInputs: ["src/recorder/recorder.html"],
+            webExtConfig: chromiumBinary ? { chromiumBinary } : undefined,
         }),
     ]
 });
