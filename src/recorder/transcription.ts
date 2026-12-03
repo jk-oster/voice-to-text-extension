@@ -11,7 +11,7 @@ import type { StatusInfo } from '../types.js';
 import recorder from '../recorder.js';
 import { decodeAudioBlob, transcribeLocally } from './localWhisper.js';
 
-console.log('Voice Extension Recorder iFrame loaded');
+console.log('Voice Extension Recorder iFrame loaded'); // debug-ok: recorder lifecycle trace
 
 void injectStyles();
 let config = defaultConf;
@@ -52,8 +52,8 @@ void (async () => {
 
     addEventListener(ACTIONS.audioBlobAvailable, (event: Event) => {
         const blob = (event as CustomEvent<Blob>).detail;
-        console.log(ACTIONS.audioBlobAvailable, blob);
-        console.log('sending audio data for transcription');
+        console.log(ACTIONS.audioBlobAvailable, blob); // debug-ok: recorder event trace
+        console.log('sending audio data for transcription'); // debug-ok: request trace
         void transcribeAudio(blob);
     });
 
@@ -189,7 +189,7 @@ async function transcribeWithApi(blob: Blob): Promise<string> {
         body: formData,
     };
 
-    console.log('Sending audio data to Whisper API', {
+    console.log('Sending audio data to Whisper API', { // debug-ok: request trace
         apiUrl,
         formFields: formFields.map(({ key }) => key),
     });
@@ -212,17 +212,19 @@ async function transcribeWithLocalWhisper(blob: Blob): Promise<string> {
         (await loadFromExtStorage('localWhisperModel')) ?? defaultConf.localWhisperModel;
     const language =
         (await loadFromExtStorage('localWhisperLanguage')) ?? defaultConf.localWhisperLanguage;
+    const device = (await loadFromExtStorage('localWhisperDevice')) ?? defaultConf.localWhisperDevice;
 
     const audio = await decodeAudioBlob(blob);
     return transcribeLocally(audio, {
         modelId,
         language,
+        device,
         onProgress: setProgress,
     });
 }
 
 function deliverTranscript(text: string): void {
-    console.log('Transcript:', text);
+    console.log('Transcript:', text); // debug-ok: transcript trace
     window.parent.postMessage({ action: ACTIONS.transcriptReady, text }, '*');
     copyTextToClipboard(text);
 }
