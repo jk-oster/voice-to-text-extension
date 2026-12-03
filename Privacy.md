@@ -1,33 +1,26 @@
 # Data Privacy Statement
 
-This Data Privacy Statement outlines the handling of user data by the Voice to Text Extension. It is essential to review and understand this policy, as it governs the collection, use, and sharing of user data. By using the extension, you agree to the terms outlined below.
+The extension handles recordings in one of two modes. API mode sends audio to the transcription endpoint you configure. Local mode processes audio in the browser.
 
-## Collection of User Data:
+## Collection and use
 
-The Voice to Text Extension processes recorded speech to provide transcription services. In API mode, the extension requires users to input an (OpenAI-compatible) API key and sends the recording to the configured transcription endpoint. In local mode, the recording is processed inside the browser by a downloaded Whisper model; no audio is sent to a server and no API key is required.
+- **API mode:** When you start a recording, the extension captures microphone audio and sends it to the endpoint in the settings, OpenAI by default, with the API key you entered. The endpoint returns a transcript. The extension inserts that text into the page and copies it to the clipboard.
+- **Local mode:** When you start a recording, the extension captures microphone audio and passes it to a Whisper model running in the browser. Audio is not uploaded. The first use downloads model files from Hugging Face. Those requests do not contain audio or transcripts.
+- **Settings:** The API key, endpoint, model choice, and display options are stored in `browser.storage.sync`, which may sync them to other browsers signed into the same account.
+- **Model cache:** The browser Cache API stores the local Whisper files.
+- **Analytics:** The extension has no analytics or telemetry.
 
-## Use of User Data:
+## Sharing
 
-The collected user data is exclusively used for the following purposes:
+- **API mode:** Audio goes to the endpoint you choose. OpenAI's privacy policy applies when you use their endpoint. A custom endpoint receives the audio and is operated by whoever runs it.
+- **Local mode:** No audio or transcript is shared. Hugging Face serves model files only.
 
-1. **Transcription Services:** User data is processed to generate transcriptions of recorded speech.
-  
-2. **Functionality:** The extension utilizes user data to enable features such as automatic insertion of transcriptions and copying to the clipboard.
+## Retention
 
-## Sharing of User Data:
+The extension keeps settings until you change them or remove the extension. The browser keeps the local model cache until you clear extension data. Transcripts are not stored by the extension; they go to the page input and the clipboard.
 
-User data processed by the Voice to Text Extension may be shared with the following parties:
+## Contact
 
-- **OpenAI:** In API mode, as the extension relies on OpenAI's Whisper for transcription services, user data may be shared with OpenAI in accordance with [their privacy policies](https://openai.com/enterprise-privacy).
-- **Other:** In API mode, if the user configures a custom transcription endpoint compatible with the OpenAI transcription API, the data will be sent there and shared with whoever is running that endpoint.
-- **Hugging Face (local mode):** Enabling local transcription downloads model files from Hugging Face. No audio or transcript data is included in that request.
-
-## Access to Privacy Policy:
-
-The complete and up-to-date privacy policy can be accessed through the designated Chrome Web Store Developer Dashboard field. A direct link to the privacy policy is provided for transparency and easy reference.
-
-It is the user's responsibility to review the privacy policy before using the extension. Any updates or changes to the privacy policy will be reflected in the designated area, and users are encouraged to check periodically for updates.
-
-If you have any concerns or questions regarding the privacy policy, please contact me at [jakobosterberger.com/contact](https://jakobosterberger.com/contact).
+If you have a question about this statement, contact me through [jakobosterberger.com/contact](https://jakobosterberger.com/contact).
 
 *Last updated: 03.12.2026*

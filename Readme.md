@@ -1,62 +1,59 @@
 ![release badge](https://github.com/jk-oster/voice-to-text-extension/actions/workflows/release.yaml/badge.svg)
 
 # Voice to Text Extension
-## Overview
-The Voice to Text extension provides an open transcription integration for any webpage, allowing you to use your voice as prompt input. While initially designed to bring the voice input feature from the ChatGPT mobile app to the browser, this extension can be utilized on any website.
 
-## 🚀 Features
-- **Voice to Text**: Record your speech and use the transcription as input for ChatGPT or any other webpage.
-- **Text Insertion**: Automatically insert the transcription into the active input field on the page.
-- **Copy to Clipboard**: Automatically copy the transcription to your clipboard for easy pasting.
-- **UI Integration**: Seamlessly injects a recording button into every page, naturally integrated into the UI.
-- **Local Whisper**: Run Whisper entirely in the browser with Transformers.js and ONNX Runtime — no API key and no audio upload. The model is downloaded once and cached.
-- **Customizable**: Customize the transcription endpoint, request form data, button injection, and styling according to your preferences.
+Voice to Text records speech on any webpage and writes the transcript into the focused input. I built it for ChatGPT prompts, but it works in any text field.
 
-## 💬 Usage
-1. Open the extension settings and choose a transcription engine: enter an (OpenAI-compatible) API key, or enable **Run Whisper locally in the browser**.
-2. Click on the "record" button 🎙️ on the page or the extension icon in the browser toolbar to start recording (grant microphone usage permission when prompted).
-3. Finish/stop ⏹️ the recording by clicking the button again.
-4. Once the transcription 🔤 is finished, the resulting text will be inserted into the active input field and copied to your clipboard by default.
+## Features
 
-Use the keyboard ⌨️ shortcut ``Ctrl + Shift + K`` to start ▶️ and stop ⏹️ the recording.
+- Works on any http(s) page, not only ChatGPT.
+- Two transcription engines: an OpenAI-compatible endpoint, or Whisper running locally.
+- Configurable button visibility, input selectors, and button CSS.
 
-## 🧠 Local Whisper
-Enable local transcription in the settings to keep audio on your machine. The first recording downloads the selected model (Tiny ~41 MB, Base ~77 MB, or Small ~325 MB) from Hugging Face; later recordings reuse the browser cache. Local inference runs on ONNX Runtime WebAssembly, so short prompts work best. Language can be auto-detected or fixed in the settings.
+## Usage
 
-## 🛡️ Privacy
-In API mode, recordings are sent to OpenAI Whisper or the custom endpoint you configure, offering fast transcriptions in a variety of languages. In local mode, audio stays in the browser and is processed by a downloaded Whisper model; the only network request is the one-time model download. The only data stored permanently in the browser are the extension settings and the model cache.
+1. Open the extension settings.
+2. Pick API mode or local mode. API mode needs an API key. Local mode downloads a Whisper model on the first recording.
+3. Click the record button, the toolbar icon, or press `Ctrl+Shift+K`.
+4. Click again to stop. The transcript is inserted into the last focused field and copied to the clipboard.
 
-## 🛡️ Extension Permissions
-- **microphone**: Requested at runtime when you start recording.
-- **tabs**: Required to inject the recording button into the ChatGPT interface (and other pages) and paste transcriptions.
-- **storage**: Required to store the settings you find below.
+## Local Whisper
 
-## 🏗️ Development
-- clone this repo
-- install dependencies with `ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm install` (the flag skips onnxruntime-node's CUDA download; the browser build does not use it)
-- run `npm run dev` to build the Chrome extension into `dist/chrome` and launch Chromium with the extension loaded
-- use `npm run dev:firefox` for Firefox; it writes to `dist/firefox`
-- if the browser does not launch automatically, open the browser's extension settings, enable developer mode, and load `dist/chrome` (or `dist/firefox`) as an unpacked extension
-- the options page should open automatically now
-- run `npm run check-types` to type-check the TypeScript sources
+Local mode is the right choice if you do not want audio leaving the browser. API mode is faster and needs no model download.
 
-## 📦 Build & publish
-- `npm run build` type-checks, builds Chrome and Firefox, and creates `dist-chrome.zip` / `dist-firefox.zip` with `manifest.json` at the archive root
-- `npm run upload` uploads `dist-chrome.zip` to the Chrome Web Store
-- `npm run deploy` publishes the uploaded version
-- both publishing scripts require `EXTENSION_ID`, `PUBLISHER_ID`, `CLIENT_ID`, `CLIENT_SECRET`, and `REFRESH_TOKEN` in the environment
+Local mode runs Whisper with `transformers.js` and ONNX Runtime WebAssembly inside the extension. Pick Tiny (41 MB), Base (77 MB), or Small (325 MB) in the settings. Base is the default. The first recording downloads the model from Hugging Face, and later recordings use the browser cache. Language is detected automatically by default, or you can pick one from the list.
 
-## Contact & contribution
-If you need any support feel free to comment in de discussions or open up an issue. You can also contact me though my [website](https://jakobosterberger.com). Contribution, pull requests and suggestions for improvements are very welcome.
+Local inference runs on the CPU, so short prompts work best. WebGPU is not enabled yet.
 
-## Credits
-Thank's to OpenAI Whisper for their awesome translation service. Furthermore, kodos to the creator of the Vite Chrome Extension Plugin for enabling fast and easy extension development! Local transcription is powered by [Transformers.js](https://github.com/huggingface/transformers.js), [ONNX Runtime](https://onnxruntime.ai/), and the quantized [onnx-community Whisper models](https://huggingface.co/onnx-community).
+### Thanks
 
-## 🙏 Appreciation
-The local transcription mode was informed by two projects, and I'm grateful for the work they shared:
+I did not work out this path alone. Naoki Ainoya's [A Chrome Extension for Local Transcription Processing](https://ainoya.dev/posts/chrome-extension-for-edge-transcription/) and its [extension source](https://github.com/ainoya/chrome-extension-web-transcriptor-ai) showed how to run Whisper with Transformers.js in a Chrome extension. Roberto Reale's [Voice-Message-Transcriber](https://github.com/RobertoReale/Voice-Message-Transcriber) gave me the model and dtype choices, the WASM file layout, and the language detection approach. Both saved me from guessing at ONNX Runtime details, and I'm grateful. Neither project is affiliated with this extension.
 
-- [A Chrome Extension for Local Transcription Processing](https://ainoya.dev/posts/chrome-extension-for-edge-transcription/) by Naoki Ainoya, and its [extension source](https://github.com/ainoya/chrome-extension-web-transcriptor-ai) — a clear demonstration of running Whisper locally with Transformers.js.
-- [Voice-Message-Transcriber](https://github.com/RobertoReale/Voice-Message-Transcriber) by Roberto Reale — a thorough reference for Transformers.js/ONNX Runtime model selection, WASM asset loading, and language handling in a browser extension.
+## Privacy
 
-Neither project is affiliated with this extension; any mistakes here are my own.
+API mode sends the recording to the endpoint you configure, OpenAI by default. Local mode keeps audio in the browser and only downloads model files. Settings live in `browser.storage.sync`. The [privacy statement](Privacy.md) has the details.
 
+## Permissions
+
+- `microphone`: requested when recording starts.
+- `tabs`: used to inject the recorder and insert the transcript.
+- `storage`: used for settings and the local model cache.
+
+## Development
+
+- The extension builds with Vite and `vite-plugin-web-extension`.
+- `ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm install`. The flag skips a CUDA download for `onnxruntime-node`; the extension uses the browser runtime.
+- `npm run dev` builds Chrome into `dist/chrome` and launches Chromium. `npm run dev:firefox` builds Firefox into `dist/firefox`.
+- If the browser does not launch, load `dist/chrome` or `dist/firefox` as an unpacked extension.
+- `npm run check-types` runs `tsc --noEmit`.
+- `npm run build` type-checks, builds both browsers, and writes `dist-chrome.zip` and `dist-firefox.zip` with `manifest.json` at the archive root.
+
+## Publishing
+
+- `npm run upload` uploads `dist-chrome.zip` to the Chrome Web Store.
+- `npm run deploy` publishes the uploaded version.
+- Both scripts need `EXTENSION_ID`, `PUBLISHER_ID`, `CLIENT_ID`, `CLIENT_SECRET`, and `REFRESH_TOKEN` in the environment.
+
+## Contact
+
+If you find a bug, open an issue. If you want to change something, send a pull request. You can also reach me through [jakobosterberger.com](https://jakobosterberger.com).
