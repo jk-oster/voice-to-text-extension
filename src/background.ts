@@ -4,16 +4,17 @@ import {
     addExtensionCommandListener,
     setBadgeStatus,
     addExtensionIconClickListener,
-    addExtensionMessageActionListener,
     openOptionsPage,
 } from './service.js';
+import { registerBadgeService } from './background-services/BadgeService.js';
 import {
     addExtensionStorageValueListener,
     loadFromExtStorage,
     runMigration,
 } from './storage.js';
 import config, { ACTIONS, MIGRATION } from './config.js';
-import type { StatusInfo } from './types.js';
+
+registerBadgeService();
 
 async function runMigrationIfNeeded(): Promise<boolean> {
     const { version } = await browser.storage.local.get('version');
@@ -50,10 +51,6 @@ addExtensionIconClickListener(async () => {
 
 addExtensionCommandListener(ACTIONS.toggleRecording, () => {
     void sendToCurrentTab({ action: ACTIONS.toggleRecording });
-});
-
-addExtensionMessageActionListener<StatusInfo>(ACTIONS.badge, ({ color, text, img }) => {
-    setBadgeStatus({ color, text, img });
 });
 
 addExtensionStorageValueListener('apiKey', () => {

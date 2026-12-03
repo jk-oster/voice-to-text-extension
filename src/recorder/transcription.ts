@@ -1,10 +1,10 @@
 import {
     getExtResUrl,
     dispatchWindowMessage,
-    sendToRuntime,
     addExtensionMessageActionListener,
     openOptionsPage,
 } from '../service.js';
+import { getBadgeService } from '../background-services/BadgeService.js';
 import { loadExtStorage, loadFromExtStorage } from '../storage.js';
 import { STATUS, ACTIONS, config as defaultConf } from '../config.js';
 import type { StatusInfo } from '../types.js';
@@ -97,7 +97,9 @@ async function injectStyles(): Promise<void> {
 function setStatus(status: StatusInfo): void {
     img!.src = getExtResUrl(status.img);
     recordButton!.style.background = status.color;
-    void sendToRuntime({ action: ACTIONS.badge, data: status });
+    void getBadgeService()
+        .setStatus(status)
+        .catch((error: unknown) => console.warn('Could not update the extension badge', error));
 }
 
 async function sendToWhisperAPI(blob: Blob): Promise<void> {

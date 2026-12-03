@@ -43,7 +43,6 @@ export const ACTIONS = {
     startedRecording: 'startedRecording',
     stoppedRecording: 'stoppedRecording',
     audioBlobAvailable: 'audioBlobAvailable',
-    badge: 'badge',
     copyToClipboard: 'copyToClipboard',
     insertIntoInput: 'insertIntoInput',
     showButton: 'showButton',

@@ -129,18 +129,6 @@ export async function sendToTab(
 }
 
 /**
- * (CS only) Sends a message to the browser runtime (background service).
- */
-export async function sendToRuntime(message: ExtensionMessage): Promise<unknown> {
-    try {
-        return await browser.runtime.sendMessage(message);
-    } catch (error) {
-        console.log(error);
-        return undefined;
-    }
-}
-
-/**
  * (BG only) Sends a message to all tabs matching the query and URL pattern.
  */
 export async function sendToAllTabsMatching(
