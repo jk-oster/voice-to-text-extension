@@ -12,18 +12,19 @@ jobs:
     steps:
       # Step 1: Checkout Repository
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       # Step 2: Set Up Node.js
       - name: Set up Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
-          node-version: '20'  # Specify the Node.js version as needed
+          node-version: '22'
+          cache: npm
 
       # Step 3: Build Project
       - name: Install Dependencies and Build
         run: |
-          npm install
+          npm ci
           npm run build
 
       # Step 4: Determine Release Type
