@@ -4,6 +4,8 @@
 
 Voice to Text records speech on any webpage and writes the transcript into the focused input. I built it for ChatGPT prompts, but it works in any text field.
 
+![Voice to Text inserting a transcript into a page input](screenshots/in-page-transcript.png)
+
 ## Features
 
 - Works on any http(s) page, not only ChatGPT.
