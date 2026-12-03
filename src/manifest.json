@@ -28,8 +28,14 @@
       "128": "assets/icon128.png",
       "512": "assets/icon512.png"
     },
-    "default_popup": "popup/popup.html",
     "default_title": "Record Voice (Ctrl+Shift+K)"
+  },
+
+  "{{firefox}}.browser_specific_settings": {
+    "gecko": {
+      "id": "voice-to-text@jkoster.com",
+      "strict_min_version": "109.0"
+    }
   },
 
   "content_scripts": [
@@ -44,12 +50,13 @@
     "{{firefox}}.scripts": ["src/background.ts"]
   },
   "options_page": "src/options/options.html",
-  "web_accessible_resources": [
+  "{{chrome}}.web_accessible_resources": [
     {
       "resources": ["/assets/*", "/src/recorder/*"],
       "matches": ["https://*/*", "http://*/*"]
     }
   ],
+  "{{firefox}}.web_accessible_resources": ["assets/*", "src/recorder/*"],
   "commands": {
     "toggleRecording": {
       "suggested_key": {
@@ -58,6 +65,6 @@
       "description": "Toggle Audio Recording"
     }
   },
-  "permissions": ["tabs", "storage", "commands"]
+  "permissions": ["tabs", "storage"]
 }
 
