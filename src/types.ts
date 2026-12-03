@@ -16,6 +16,14 @@ export interface StatusMap {
     fetching: StatusInfo;
 }
 
+export interface PageOption {
+    name: string;
+    url: string;
+    regex: RegExp;
+    showButton?: boolean;
+    inputSelectors?: string[];
+}
+
 export interface ExtensionConfig {
     allowRecoring: boolean;
     allowClipboard: boolean;

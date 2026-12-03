@@ -1,4 +1,4 @@
-import { ACTIONS } from '../config.js';
+import defaultConfig, { ACTIONS, getPageOption, matchesUrlEntry } from '../config.js';
 import { getExtResUrl } from '../service.js';
 import { loadFromExtStorage } from '../storage.js';
 
@@ -43,13 +43,15 @@ async function injectRecorderIframe(): Promise<HTMLIFrameElement> {
     iframe.style.background = 'none transparent';
     iframe.src = url;
 
-    const showButton = await loadFromExtStorage('showButton');
-    const injectRecordButtonUrls = await loadFromExtStorage('injectRecordButtonUrls');
+    const showButton = (await loadFromExtStorage('showButton')) ?? defaultConfig.showButton;
+    const injectRecordButtonUrls =
+        (await loadFromExtStorage('injectRecordButtonUrls')) ?? defaultConfig.injectRecordButtonUrls;
+    const pageOption = getPageOption(window.location.href);
 
     const matchedUrl = injectRecordButtonUrls
-        ?.split(',')
-        .some((configuredUrl) => window.location.href.includes(configuredUrl.trim()));
-    const shouldShow = showButton || matchedUrl;
+        .split(',')
+        .some((configuredUrl) => matchesUrlEntry(configuredUrl, window.location.href));
+    const shouldShow = showButton || pageOption?.showButton === true || matchedUrl;
 
     if (!shouldShow) {
         iframe.hidden = true;
@@ -64,20 +66,48 @@ async function injectRecorderIframe(): Promise<HTMLIFrameElement> {
 async function insertTextIntoInput(text: string): Promise<void> {
     if (!text || typeof text !== 'string') return;
 
-    const insertIntoInput = await loadFromExtStorage('insertIntoInput');
-    const insertIntoInputIds = (await loadFromExtStorage('insertIntoInputIds')) ?? '#ihopefillydontexistlol';
+    const insertIntoInput =
+        (await loadFromExtStorage('insertIntoInput')) ?? defaultConfig.insertIntoInput;
+    const insertIntoInputIds =
+        (await loadFromExtStorage('insertIntoInputIds')) ?? defaultConfig.insertIntoInputIds;
+    const pageOption = getPageOption(window.location.href);
+
+    const inserted = new Set<Element>();
+    const insertOnce = (element: Element): void => {
+        if (inserted.has(element)) return;
+        inserted.add(element);
+        insert(element, text);
+    };
 
     if (lastFocusedElement && insertIntoInput) {
-        insert(lastFocusedElement, text);
+        insertOnce(lastFocusedElement);
     }
 
-    try {
-        const inputs = document.querySelectorAll(insertIntoInputIds);
-        for (const input of inputs) {
-            insert(input, text);
+    const selectors = new Set(
+        [
+            ...insertIntoInputIds.split(','),
+            ...(pageOption?.inputSelectors ?? []),
+        ]
+            .map((selector) => selector.trim())
+            .filter(Boolean),
+    );
+
+    for (const selector of selectors) {
+        try {
+            document.querySelectorAll(selector).forEach(insertOnce);
+        } catch (error) {
+            console.warn(`Invalid input selector: ${selector}`, error);
         }
-    } catch (error) {
-        console.warn(error);
+    }
+
+    if (inserted.size === 0) {
+        for (const selector of defaultConfig.defaultInputQuerySelector) {
+            try {
+                document.querySelectorAll(selector).forEach(insertOnce);
+            } catch (error) {
+                console.warn(`Invalid fallback input selector: ${selector}`, error);
+            }
+        }
     }
 }
 
@@ -85,11 +115,15 @@ function insert(element: Element, text: string): void {
     if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
         const hasText = element.value.trim() !== '';
         element.value += (hasText ? ' ' : '') + text;
+        element.dispatchEvent(new Event('input', { bubbles: true }));
         return;
     }
 
     if (element instanceof HTMLElement && element.isContentEditable) {
         const hasText = (element.textContent?.trim() ?? '') !== '';
         element.textContent += (hasText ? ' ' : '') + text;
+        element.dispatchEvent(
+            new InputEvent('input', { bubbles: true, data: text, inputType: 'insertText' }),
+        );
     }
 }
