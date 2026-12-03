@@ -39,6 +39,10 @@ export default defineConfig({
         'process.env': process.env,
         __BROWSER__: JSON.stringify(target), // usage in script: if (__BROWSER__ === "firefox") {...}
     },
+    build: {
+        outDir: `./dist/${target}`,
+        emptyOutDir: true,
+    },
     plugins: [
         webExtension({
             browser: target,
