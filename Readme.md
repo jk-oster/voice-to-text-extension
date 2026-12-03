@@ -51,3 +51,12 @@ If you need any support feel free to comment in de discussions or open up an iss
 
 ## Credits
 Thank's to OpenAI Whisper for their awesome translation service. Furthermore, kodos to the creator of the Vite Chrome Extension Plugin for enabling fast and easy extension development! Local transcription is powered by [Transformers.js](https://github.com/huggingface/transformers.js), [ONNX Runtime](https://onnxruntime.ai/), and the quantized [onnx-community Whisper models](https://huggingface.co/onnx-community).
+
+## 🙏 Appreciation
+The local transcription mode was informed by two projects, and I'm grateful for the work they shared:
+
+- [A Chrome Extension for Local Transcription Processing](https://ainoya.dev/posts/chrome-extension-for-edge-transcription/) by Naoki Ainoya, and its [extension source](https://github.com/ainoya/chrome-extension-web-transcriptor-ai) — a clear demonstration of running Whisper locally with Transformers.js.
+- [Voice-Message-Transcriber](https://github.com/RobertoReale/Voice-Message-Transcriber) by Roberto Reale — a thorough reference for Transformers.js/ONNX Runtime model selection, WASM asset loading, and language handling in a browser extension.
+
+Neither project is affiliated with this extension; any mistakes here are my own.
+
