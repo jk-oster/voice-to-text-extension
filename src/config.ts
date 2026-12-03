@@ -1,5 +1,10 @@
 import type { ExtensionConfig, StatusMap } from './types.js';
 
+/**
+ * Bump this whenever the storage schema changes so existing installs run the migration.
+ */
+export const MIGRATION = '0.1.1';
+
 export const COLORS = {
     blue: '#236dc9',
     red: '#d53032',

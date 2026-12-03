@@ -9,31 +9,43 @@ import {
 } from './service.js';
 import {
     addExtensionStorageValueListener,
-    loadExtStorage,
     loadFromExtStorage,
-    saveObjectToExtStorage,
+    runMigration,
 } from './storage.js';
-import config, { ACTIONS } from './config.js';
+import config, { ACTIONS, MIGRATION } from './config.js';
 import type { StatusInfo } from './types.js';
+
+async function runMigrationIfNeeded(): Promise<boolean> {
+    const { version } = await browser.storage.local.get('version');
+    if (version === MIGRATION) return false;
+    await runMigration();
+    return true;
+}
 
 browser.runtime.onInstalled.addListener(async () => {
     console.log('Background Service Installed');
 
     setBadgeStatus(config.status.offline);
 
-    const oldConfig = (await loadExtStorage()) ?? {};
-    saveObjectToExtStorage({ ...config, ...oldConfig });
-
+    const migrated = await runMigrationIfNeeded();
     const apiKey = await loadFromExtStorage('apiKey');
 
-    if (!apiKey) {
-        console.log('no whisper api key found');
+    if (!apiKey || migrated) {
+        console.log('no whisper api key found or settings migrated');
         await openOptionsPage();
     }
 });
 
-addExtensionIconClickListener(() => {
-    void sendToCurrentTab({ action: ACTIONS.toggleRecording });
+browser.runtime.onStartup.addListener(async () => {
+    await runMigrationIfNeeded();
+});
+
+addExtensionIconClickListener(async () => {
+    if (await runMigrationIfNeeded()) {
+        await openOptionsPage();
+        return;
+    }
+    await sendToCurrentTab({ action: ACTIONS.toggleRecording });
 });
 
 addExtensionCommandListener(ACTIONS.toggleRecording, () => {

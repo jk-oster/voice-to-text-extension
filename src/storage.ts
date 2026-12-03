@@ -1,4 +1,5 @@
 import browser from 'webextension-polyfill';
+import { config, MIGRATION } from './config.js';
 import type { ExtensionConfig } from './types.js';
 
 export type StorageChanges = Record<string, { oldValue?: unknown; newValue?: unknown }>;
@@ -86,3 +87,40 @@ export function addExtensionStorageValueListener<K extends keyof ExtensionConfig
         callbackFn(changes[propName].newValue as ExtensionConfig[K]);
     });
 }
+
+/**
+ * Merges defaults into existing storage, applies overrides, and removes keys that no longer exist.
+ */
+export async function migrate(
+    defaults: ExtensionConfig,
+    override: Partial<ExtensionConfig> | ((oldData: Partial<ExtensionConfig>) => Partial<ExtensionConfig>) = {},
+): Promise<void> {
+    const currentData = (await browser.storage.sync.get()) as Partial<ExtensionConfig>;
+    const overrideValues = typeof override === 'function' ? override(currentData) : override;
+    const merged = { ...defaults, ...currentData, ...overrideValues };
+
+    const defaultKeys = Object.keys(defaults) as Array<keyof ExtensionConfig>;
+    const staleKeys = Object.keys(currentData).filter(
+        (key) => !defaultKeys.includes(key as keyof ExtensionConfig),
+    );
+
+    if (staleKeys.length > 0) {
+        await browser.storage.sync.remove(staleKeys);
+    }
+
+    const nextStorage = defaultKeys.reduce<Partial<ExtensionConfig>>((result, key) => {
+        (result as Record<string, unknown>)[key] = merged[key];
+        return result;
+    }, {});
+
+    await browser.storage.sync.set(nextStorage);
+}
+
+/**
+ * Applies the current schema to storage and records the migration version.
+ */
+export async function runMigration(): Promise<void> {
+    await browser.storage.local.set({ version: MIGRATION });
+    await migrate(config, {});
+}
+
