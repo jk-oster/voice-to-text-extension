@@ -3,17 +3,58 @@ import {
     pipeline,
     Tensor,
     type AutomaticSpeechRecognitionPipeline,
+    type DataType,
+    type PretrainedModelOptions,
 } from '@huggingface/transformers';
 import { getExtResUrl } from '../service.js';
+import type { LocalWhisperDevice } from '../types.js';
 
 const TARGET_SAMPLE_RATE = 16000;
 const MAX_DETECT_SAMPLES = 30 * TARGET_SAMPLE_RATE;
 const CHUNK_THRESHOLD_SAMPLES = 25 * TARGET_SAMPLE_RATE;
 
-const MODEL_DTYPES: Record<string, 'q8' | 'q4'> = {
-    'onnx-community/whisper-tiny': 'q8',
-    'onnx-community/whisper-base': 'q8',
-    'onnx-community/whisper-small': 'q8',
+type ModelKind = 'whisper' | 'moonshine';
+type ModelDtype = DataType | Record<string, DataType>;
+type RuntimeDevice = 'wasm' | 'webgpu';
+
+interface ModelConfig {
+    kind: ModelKind;
+    wasmDtype: ModelDtype;
+    webgpuDtype: ModelDtype;
+    preferWebgpu: boolean;
+}
+
+const MODEL_CONFIGS: Record<string, ModelConfig> = {
+    'onnx-community/whisper-tiny': {
+        kind: 'whisper',
+        wasmDtype: 'q8',
+        webgpuDtype: 'q4',
+        preferWebgpu: false,
+    },
+    'onnx-community/whisper-base': {
+        kind: 'whisper',
+        wasmDtype: 'q8',
+        webgpuDtype: 'q4',
+        preferWebgpu: false,
+    },
+    'onnx-community/whisper-small': {
+        kind: 'whisper',
+        wasmDtype: 'q8',
+        webgpuDtype: 'q4',
+        preferWebgpu: true,
+    },
+    'onnx-community/moonshine-tiny-ONNX': {
+        kind: 'moonshine',
+        wasmDtype: 'q8',
+        webgpuDtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' },
+        preferWebgpu: false,
+    },
+    'onnx-community/moonshine-base-ONNX': {
+        kind: 'moonshine',
+        wasmDtype: 'q8',
+        webgpuDtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' },
+        preferWebgpu: false,
+    },
 };
 
 // ONNX Runtime loads its WASM backend from the extension package, not a CDN.
@@ -31,14 +72,16 @@ env.allowLocalModels = false;
 env.useBrowserCache = true;
 
 let transcriber: AutomaticSpeechRecognitionPipeline | null = null;
-let loadedModelId: string | null = null;
+let loadedKey: string | null = null;
 let loadingPromise: Promise<AutomaticSpeechRecognitionPipeline> | null = null;
-let loadingModelId: string | null = null;
+let loadingKey: string | null = null;
 let loadGeneration = 0;
+const failedWebGpuModels = new Set<string>();
 
 export interface LocalTranscriptionOptions {
     modelId: string;
     language: string;
+    device: LocalWhisperDevice;
     onProgress?: (percent: number) => void;
 }
 
@@ -72,13 +115,24 @@ export async function decodeAudioBlob(blob: Blob): Promise<Float32Array> {
 }
 
 /**
- * Transcribes 16 kHz mono audio with Whisper running entirely in the browser.
+ * Transcribes 16 kHz mono audio with Whisper or Moonshine, entirely in the browser.
  */
 export async function transcribeLocally(
     audio: Float32Array,
     options: LocalTranscriptionOptions,
 ): Promise<string> {
-    const model = await getTranscriber(options.modelId, options.onProgress);
+    const config = getModelConfig(options.modelId);
+    const model = await getTranscriber(options.modelId, options.device, options.onProgress);
+
+    if (config.kind === 'moonshine') {
+        if (audio.length > CHUNK_THRESHOLD_SAMPLES) {
+            console.warn('Moonshine is tuned for short recordings; the transcript may be truncated.');
+        }
+        const result = await model(audio);
+        const output = Array.isArray(result) ? result[0] : result;
+        return output.text?.trim() ?? '';
+    }
+
     const language =
         options.language === 'auto' ? await detectLanguage(model, audio) : options.language;
     const chunked = audio.length > CHUNK_THRESHOLD_SAMPLES;
@@ -98,63 +152,142 @@ export async function transcribeLocally(
     return output.text?.trim() ?? '';
 }
 
+function getModelConfig(modelId: string): ModelConfig {
+    return (
+        MODEL_CONFIGS[modelId] ?? {
+            kind: 'whisper',
+            wasmDtype: 'q8',
+            webgpuDtype: 'q4',
+            preferWebgpu: false,
+        }
+    );
+}
+
+async function isWebGpuAvailable(): Promise<boolean> {
+    const gpu = (navigator as Navigator & {
+        gpu?: { requestAdapter(): Promise<unknown> };
+    }).gpu;
+    if (!gpu) return false;
+
+    try {
+        return Boolean(await gpu.requestAdapter());
+    } catch (error) {
+        console.warn('WebGPU adapter request failed', error);
+        return false;
+    }
+}
+
+async function resolveDevice(
+    modelId: string,
+    config: ModelConfig,
+    preference: LocalWhisperDevice,
+): Promise<RuntimeDevice> {
+    if (preference === 'wasm') return 'wasm';
+    if (failedWebGpuModels.has(modelId)) return 'wasm';
+    if (preference === 'auto' && !config.preferWebgpu) return 'wasm';
+
+    const available = await isWebGpuAvailable();
+    if (!available) {
+        if (preference === 'webgpu') {
+            console.warn('WebGPU is not available; falling back to WebAssembly.');
+        }
+        return 'wasm';
+    }
+
+    if (preference === 'webgpu' || config.preferWebgpu) return 'webgpu';
+    return 'wasm';
+}
+
 async function getTranscriber(
     modelId: string,
+    preference: LocalWhisperDevice,
     onProgress?: (percent: number) => void,
 ): Promise<AutomaticSpeechRecognitionPipeline> {
-    if (transcriber && loadedModelId === modelId) {
+    const config = getModelConfig(modelId);
+    const requestedDevice = await resolveDevice(modelId, config, preference);
+    const requestedKey = `${modelId}:${requestedDevice}`;
+
+    if (transcriber && loadedKey === requestedKey) {
         onProgress?.(100);
         return transcriber;
     }
 
-    if (loadingPromise && loadingModelId === modelId) {
+    if (loadingPromise && loadingKey === requestedKey) {
         return loadingPromise;
     }
 
     const generation = ++loadGeneration;
-    loadingModelId = modelId;
+    loadingKey = requestedKey;
     const filesProgress: Record<string, { loaded: number; total: number }> = {};
 
-    const promise = pipeline('automatic-speech-recognition', modelId, {
-        device: 'wasm',
-        dtype: MODEL_DTYPES[modelId] ?? 'q8',
-        progress_callback: (info) => {
-            const progress = info as {
-                status?: string;
-                file?: string;
-                loaded?: number;
-                total?: number;
-            };
-            if (progress.status !== 'progress' || !progress.file || !progress.total) return;
+    const createPipeline = async (device: RuntimeDevice) => {
+        const pipelineOptions: PretrainedModelOptions = {
+            device,
+            dtype: device === 'webgpu' ? config.webgpuDtype : config.wasmDtype,
+            progress_callback: (info) => {
+                const progress = info as {
+                    status?: string;
+                    file?: string;
+                    loaded?: number;
+                    total?: number;
+                };
+                if (progress.status !== 'progress' || !progress.file || !progress.total) return;
 
-            filesProgress[progress.file] = {
-                loaded: progress.loaded ?? 0,
-                total: progress.total,
-            };
+                filesProgress[progress.file] = {
+                    loaded: progress.loaded ?? 0,
+                    total: progress.total,
+                };
 
-            let loaded = 0;
-            let total = 0;
-            for (const entry of Object.values(filesProgress)) {
-                loaded += entry.loaded;
-                total += entry.total;
+                let loaded = 0;
+                let total = 0;
+                for (const entry of Object.values(filesProgress)) {
+                    loaded += entry.loaded;
+                    total += entry.total;
+                }
+
+                if (total > 0) onProgress?.(Math.round((loaded / total) * 100));
+            },
+        };
+
+        return (await pipeline<'automatic-speech-recognition'>(
+            'automatic-speech-recognition',
+            modelId,
+            pipelineOptions,
+        )) as AutomaticSpeechRecognitionPipeline;
+    };
+
+    const promise = (async () => {
+        let device = requestedDevice;
+        let instance: AutomaticSpeechRecognitionPipeline;
+
+        try {
+            instance = await createPipeline(device);
+        } catch (error) {
+            if (device !== 'webgpu') throw error;
+
+            console.warn('WebGPU pipeline failed; falling back to WebAssembly.', error);
+            failedWebGpuModels.add(modelId);
+            device = 'wasm';
+            for (const key of Object.keys(filesProgress)) {
+                delete filesProgress[key];
             }
+            onProgress?.(0);
+            instance = await createPipeline(device);
+        }
 
-            if (total > 0) onProgress?.(Math.round((loaded / total) * 100));
-        },
-    }).then((instance) => {
         if (generation === loadGeneration) {
             transcriber = instance;
-            loadedModelId = modelId;
+            loadedKey = `${modelId}:${device}`;
         }
         onProgress?.(100);
         return instance;
-    });
+    })();
 
     loadingPromise = promise;
     void promise.finally(() => {
         if (loadingPromise === promise) {
             loadingPromise = null;
-            loadingModelId = null;
+            loadingKey = null;
         }
     });
 

@@ -5,9 +5,9 @@ The extension handles recordings in one of two modes. API mode sends audio to th
 ## Collection and use
 
 - **API mode:** When you start a recording, the extension captures microphone audio and sends it to the endpoint in the settings, OpenAI by default, with the API key you entered. The endpoint returns a transcript. The extension inserts that text into the page and copies it to the clipboard.
-- **Local mode:** When you start a recording, the extension captures microphone audio and passes it to a Whisper model running in the browser. Audio is not uploaded. The first use downloads model files from Hugging Face. Those requests do not contain audio or transcripts.
-- **Settings:** The API key, endpoint, model choice, and display options are stored in `browser.storage.sync`, which may sync them to other browsers signed into the same account.
-- **Model cache:** The browser Cache API stores the local Whisper files.
+- **Local mode:** When you start a recording, the extension captures microphone audio and passes it to a Whisper or Moonshine model running in the browser. Audio is not uploaded. The first use downloads model files from Hugging Face. Those requests do not contain audio or transcripts.
+- **Settings:** The API key, endpoint, model choice, processing device, and display options are stored in `browser.storage.sync`, which may sync them to other browsers signed into the same account.
+- **Model cache:** The browser Cache API stores the local model files.
 - **Analytics:** The extension has no analytics or telemetry.
 
 ## Sharing

@@ -24,6 +24,8 @@ export interface PageOption {
     inputSelectors?: string[];
 }
 
+export type LocalWhisperDevice = 'auto' | 'wasm' | 'webgpu';
+
 export interface ExtensionConfig {
     allowRecoring: boolean;
     allowClipboard: boolean;
@@ -44,6 +46,7 @@ export interface ExtensionConfig {
     useLocalWhisper: boolean;
     localWhisperModel: string;
     localWhisperLanguage: string;
+    localWhisperDevice: LocalWhisperDevice;
     status: StatusMap;
 }
 

@@ -3,7 +3,7 @@ import type { ExtensionConfig, PageOption, StatusMap } from './types.js';
 /**
  * Bump this whenever the storage schema changes so existing installs run the migration.
  */
-export const MIGRATION = '0.2.0';
+export const MIGRATION = '0.3.0';
 
 export const COLORS = {
     blue: '#236dc9',
@@ -137,6 +137,7 @@ center; cursor: pointer;`,
     useLocalWhisper: false,
     localWhisperModel: 'onnx-community/whisper-base',
     localWhisperLanguage: 'auto',
+    localWhisperDevice: 'auto',
     status: STATUS,
 };
 
