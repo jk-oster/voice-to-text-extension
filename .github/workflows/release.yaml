@@ -24,7 +24,7 @@ jobs:
       # Step 3: Build Project
       - name: Install Dependencies and Build
         run: |
-          npm ci
+          ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci
           npm run build
 
       # Step 4: Determine Release Type

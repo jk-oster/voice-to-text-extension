@@ -1,8 +1,9 @@
 import { resolve } from "path";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { defineConfig } from "vite";
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { viteStaticCopy } from "vite-plugin-static-copy";
 import webExtension, { readJsonFile } from "vite-plugin-web-extension";
 
 const _dirname = typeof __dirname !== 'undefined'
@@ -25,6 +26,26 @@ function generateManifest() {
     description: pkg.description,
     version: pkg.version,
     ...manifest,
+  };
+}
+
+// ONNX Runtime resolves its WASM backend through new URL(...), which makes Vite
+// emit a second copy under assets/. Local Whisper loads from wasm/ instead.
+function removeDuplicateOrtWasm() {
+  return {
+    name: "remove-duplicate-ort-wasm",
+    apply: "build",
+    closeBundle() {
+      const outDir = resolve(_dirname, "dist", target);
+      for (const dir of [outDir, resolve(outDir, "assets")]) {
+        if (!existsSync(dir)) continue;
+        for (const file of readdirSync(dir)) {
+          if (/^ort-wasm-.*\.wasm$/.test(file)) {
+            rmSync(resolve(dir, file));
+          }
+        }
+      }
+    },
   };
 }
 
@@ -51,5 +72,15 @@ export default defineConfig({
             additionalInputs: ["src/recorder/recorder.html"],
             webExtConfig: chromiumBinary ? { chromiumBinary } : undefined,
         }),
+        viteStaticCopy({
+            targets: [
+                {
+                    src: "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.{mjs,wasm,jsep.mjs,jsep.wasm}",
+                    dest: "wasm",
+                    rename: { stripBase: true },
+                },
+            ],
+        }),
+        removeDuplicateOrtWasm(),
     ]
 });
