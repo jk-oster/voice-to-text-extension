@@ -157,14 +157,13 @@ export function addExtensionMessageActionListener<TData = unknown>(
     action: string,
     responseFn: ((data: TData, sender: browser.Runtime.MessageSender) => unknown) | null = () => undefined,
 ): void {
-    browser.runtime.onMessage.addListener((message: ExtensionMessage<TData>, sender, sendResponse) => {
+    browser.runtime.onMessage.addListener(async (message: unknown, sender: browser.Runtime.MessageSender) => {
         if (!message || typeof message !== 'object' || !('action' in message)) return;
-        if (message.action !== action) return;
+        const typedMessage = message as ExtensionMessage<TData>;
+        if (typedMessage.action !== action) return;
         if (responseFn === null) return;
 
-        // The webextension-polyfill types declare sendResponse without arguments.
-        const respond = sendResponse as unknown as (response: unknown) => void;
-        respond(responseFn((message.data ?? message) as TData, sender));
+        return responseFn((typedMessage.data ?? typedMessage) as TData, sender);
     });
 }
 
