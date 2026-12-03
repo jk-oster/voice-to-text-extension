@@ -23,18 +23,24 @@ Use the keyboard ⌨️ shortcut ``Ctrl + Shift + K`` to start ▶️ and stop �
 This extension utilizes Whisper from OpenAI for transcribing recordings, offering fast transcriptions in a variety of languages. You can customize the API endpoint and key if you have Whisper locally installed or prefer another transcription service. The only data stored permanently in the browser are the extension settings.
 
 ## 🛡️ Extension Permissions
-- **microphone**: Required to record your voice.
+- **microphone**: Requested at runtime when you start recording.
 - **tabs**: Required to inject the recording button into the ChatGPT interface (and other pages) and paste transcriptions.
 - **storage**: Required to store the settings you find below.
-- **commands**: Required to bind the keyboard shortcut.
 
 ## 🏗️ Development
 - clone this repo
-- install dependencies with `npm install` or `pnpm install`
-- run `npm run dev` or `pnpm run dev` to build the extension
-- open the browsers extension settings
-- click "load umpacked extension" and select the `dist` folder to install the extension
+- install dependencies with `npm install`
+- run `npm run dev` to build the Chrome extension into `dist/chrome` and launch Chromium with the extension loaded
+- use `npm run dev:firefox` for Firefox; it writes to `dist/firefox`
+- if the browser does not launch automatically, open the browser's extension settings, enable developer mode, and load `dist/chrome` (or `dist/firefox`) as an unpacked extension
 - the options page should open automatically now
+- run `npm run check-types` to type-check the TypeScript sources
+
+## 📦 Build & publish
+- `npm run build` type-checks, builds Chrome and Firefox, and creates `dist-chrome.zip` / `dist-firefox.zip` with `manifest.json` at the archive root
+- `npm run upload` uploads `dist-chrome.zip` to the Chrome Web Store
+- `npm run deploy` publishes the uploaded version
+- both publishing scripts require `EXTENSION_ID`, `PUBLISHER_ID`, `CLIENT_ID`, `CLIENT_SECRET`, and `REFRESH_TOKEN` in the environment
 
 ## Contact & contribution
 If you need any support feel free to comment in de discussions or open up an issue. You can also contact me though my [website](https://jakobosterberger.com). Contribution, pull requests and suggestions for improvements are very welcome.

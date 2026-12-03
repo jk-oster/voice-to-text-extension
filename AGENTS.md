@@ -1,31 +1,39 @@
 # AGENTS.md
 
-Browser extension (Chrome MV3) that records speech and inserts the transcription into the active page. Built with Vite + `vite-plugin-web-extension`; plain ESM JavaScript, no framework.
+Browser extension (Chrome MV3 + Firefox MV2) that records speech and inserts the transcription into the active page. TypeScript, built with Vite + `vite-plugin-web-extension`; no framework.
 
 ## Commands
 
-- `npm install` — use npm. `.github/workflows/release.yaml` uses npm, and `pnpm-lock.yaml` is stale (Vite 2 / `vite-plugin-chrome-extension` era) and does not match `package.json`.
-- `npm run dev` — watch-builds into `dist/` and starts a Vite server on 517x that the extension does not use. No HMR: reload the extension and the page after changes.
-- `npm run build` — production build plus `dist.zip` (needs the `zip` binary). This is what CI runs.
-- No test, lint, typecheck, or formatter scripts exist. `typescript` is a devDependency but unused (no `tsconfig`); don't add TS tooling unless asked. Verify via `npm run build` and loading `dist/` as an unpacked extension.
-- Chrome only in practice: `TARGET=firefox npm run build` fails because the MV2 manifest references `popup/popup.html`, which doesn't exist.
+- `npm install` — use npm. CI uses npm, and `pnpm-lock.yaml` is stale (Vite 2 / `vite-plugin-chrome-extension` era) and does not match `package.json`.
+- `npm run dev` — builds Chrome into `dist/chrome` and launches a local Chromium. The binary is auto-detected at `/usr/bin/chromium-browser` for WSL2; override with `CHROMIUM_BINARY`.
+- `npm run dev:firefox` — same watch build for Firefox into `dist/firefox`.
+- `npm run check-types` — `tsc --noEmit`.
+- `npm run build` — type-checks, builds both browsers, then creates `dist-chrome.zip` and `dist-firefox.zip` (needs the `zip` binary). This is what CI runs.
+- `npm run upload` / `npm run deploy` — Chrome Web Store upload and publish of `dist-chrome.zip`; requires `EXTENSION_ID`, `PUBLISHER_ID`, `CLIENT_ID`, `CLIENT_SECRET`, `REFRESH_TOKEN`.
+- No tests, lint, or formatter scripts exist. Verify with `npm run check-types`, `npm run build`, and loading `dist/<target>` as an unpacked extension.
+- Tailwind stays on v3 for the options page; v4 needs a CSS/config migration and is not part of routine updates.
 
 ## Architecture
 
-- `src/background.js` — service worker. Seeds defaults on install, routes toolbar icon and `Ctrl+Shift+K` to the active tab, updates the badge. All `browser.*` calls come from `webextension-polyfill`.
-- `src/content-scripts/content.js` — injected on every http(s) page. Always injects a fixed-position iframe pointing at `src/recorder/recorder.html`, then hides it unless `showButton` is on or the URL matches `injectRecordButtonUrls`. On a `transcriptReady` postMessage it inserts text into the last focused field and the `insertIntoInputIds` selectors.
-- `src/recorder/recorder.html` + `src/recorder/transcription.js` + `src/recorder.js` — the actual recorder, running as an extension-page iframe (this is where microphone access and the transcription API `fetch` happen, not in the background). It posts the transcript back to the content script and copies it to the clipboard.
-- `src/service.js` — shared messaging/storage/tab/badge helpers. `src/config.js` — default settings, `STATUS`, and the `ACTIONS` message vocabulary; use those constants instead of string literals.
-- `src/options/*` — settings page; every input change is saved directly to `browser.storage.sync`.
+- `src/background.ts` — service worker: runs storage migrations, routes toolbar/`Ctrl+Shift+K` commands to the active tab, and registers `BadgeService`.
+- `src/storage.ts` — typed `storage.sync` helpers plus `migrate()` / `runMigration()`. `MIGRATION` in `src/config.ts` gates migrations.
+- `src/background-services/BadgeService.ts` — `@webext-core/proxy-service` service. Badge updates from the recorder iframe go through this proxy instead of raw messages.
+- `src/content-scripts/content.ts` — injected on every http(s) page. Always injects the recorder iframe, uses `pageOptions` from `config.ts` to decide visibility and input selectors, and inserts the returned transcript.
+- `src/recorder/recorder.html` + `src/recorder/transcription.ts` + `src/recorder.ts` — the recorder iframe. Microphone access and the transcription `fetchWithTimeout` call happen here, not in the background.
+- `src/options/options.ts` — settings page; saves every input change to `storage.sync`.
+- `src/config.ts` — defaults, `ACTIONS` message vocabulary, `pageOptions` (regex + per-site selectors), `getPageOption`, `matchesUrlEntry`.
+- `src/service.ts` — tab/messaging/badge helpers; `browserAction` falls back to `browser.browserAction` for MV2.
 
 ## Gotchas
 
-- Settings live in `browser.storage.sync`. Defaults from `src/config.js` are written only on install as `{ ...config, ...oldConfig }`, so stored values win: editing a default will not affect an existing install. Remove/reinstall the extension or clear its storage when testing new defaults.
-- `src/manifest.json` uses `{{chrome}}` / `{{firefox}}` keys templated by the Vite plugin; name, description, and version are merged from `package.json`. Paths in the manifest stay source-relative in `dist/`.
+- Bump `MIGRATION` in `src/config.ts` when the stored schema changes. Migration runs on install, startup, and icon click, merges defaults, and removes keys that no longer exist.
+- Settings live in `browser.storage.sync`; without a `MIGRATION` bump, changed defaults in `config.ts` will not reach existing installs.
 - New extension pages must be registered in `vite.config.js` `additionalInputs` (as `src/recorder/recorder.html` is) or referenced from the manifest, otherwise they are not built.
-- `public/` is copied to the `dist/` root. In built pages reference assets root-relative (`/assets/icon.svg`); the relative `../assets/...` links already in `options.html` break because the page builds to `dist/src/options/`.
+- `public/` is copied to `dist/<target>/` root. In built pages reference assets root-relative (`/assets/...`); relative paths resolve under `dist/<target>/src/options/` and break.
+- `src/manifest.json` uses `{{chrome}}` / `{{firefox}}` keys templated by the Vite plugin; name, description, and version are merged from `package.json`. Manifest paths stay source-relative in `dist/`.
+- Firefox uses MV2: `browser_action` (no popup unless the file exists), string-form `web_accessible_resources`, and `browser_specific_settings.gecko.id`. Don't reuse Chrome-only manifest fields.
 - `@` resolves to `src/` (see `vite.config.js`), though existing imports are relative.
 
 ## Release
 
-`npm run version-patch|minor|major` bumps the version and the `post-version` hook immediately runs `git push && git push --tags`. Pushing a `v*.*.*` tag triggers the release workflow, which builds and attaches `dist.zip`. Do not run these scripts unless a release is actually intended.
+`npm run version-patch|minor|major` bumps the version and the `post-version` hook immediately runs `git push && git push --tags`. Pushing a `v*.*.*` tag triggers the release workflow, which builds both targets and attaches `dist-chrome.zip` and `dist-firefox.zip`. Do not run these scripts unless a release is actually intended.
