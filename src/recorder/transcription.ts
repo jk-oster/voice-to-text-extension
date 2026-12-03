@@ -5,6 +5,7 @@ import {
     openOptionsPage,
 } from '../service.js';
 import { getBadgeService } from '../background-services/BadgeService.js';
+import { fetchWithTimeout } from '../fetch.js';
 import { loadExtStorage, loadFromExtStorage } from '../storage.js';
 import { STATUS, ACTIONS, config as defaultConf } from '../config.js';
 import type { StatusInfo } from '../types.js';
@@ -126,13 +127,17 @@ async function sendToWhisperAPI(blob: Blob): Promise<void> {
 
         console.log('Sending audio data to Whisper API:', options);
 
-        const response = await fetch(apiUrl, options);
-        const data = (await response.json()) as { text?: string };
+        const response = await fetchWithTimeout(apiUrl, options, 60000);
         dispatchWindowMessage(ACTIONS.fetching, false);
 
         if (!response.ok) {
-            throw new Error(`Transcription failed: HTTP ${response.status} ${response.statusText}`);
+            const errorBody = await response.text();
+            throw new Error(
+                `Transcription failed: HTTP ${response.status} ${response.statusText} - ${errorBody}`,
+            );
         }
+
+        const data = (await response.json()) as { text?: string };
 
         if (data.text) {
             console.log('Transcript:', data.text);
