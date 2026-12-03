@@ -4,7 +4,7 @@ Browser extension (Chrome MV3 + Firefox MV2) that records speech and inserts the
 
 ## Commands
 
-- `npm install` — use npm. CI uses npm, and `pnpm-lock.yaml` is stale (Vite 2 / `vite-plugin-chrome-extension` era) and does not match `package.json`.
+- `npm install` — use npm, and prefix with `ONNXRUNTIME_NODE_INSTALL_CUDA=skip` so onnxruntime-node skips its CUDA download (the browser build does not use it). `pnpm-lock.yaml` is stale (Vite 2 / `vite-plugin-chrome-extension` era) and does not match `package.json`.
 - `npm run dev` — builds Chrome into `dist/chrome` and launches a local Chromium. The binary is auto-detected at `/usr/bin/chromium-browser` for WSL2; override with `CHROMIUM_BINARY`.
 - `npm run dev:firefox` — same watch build for Firefox into `dist/firefox`.
 - `npm run check-types` — `tsc --noEmit`.
@@ -19,7 +19,8 @@ Browser extension (Chrome MV3 + Firefox MV2) that records speech and inserts the
 - `src/storage.ts` — typed `storage.sync` helpers plus `migrate()` / `runMigration()`. `MIGRATION` in `src/config.ts` gates migrations.
 - `src/background-services/BadgeService.ts` — `@webext-core/proxy-service` service. Badge updates from the recorder iframe go through this proxy instead of raw messages.
 - `src/content-scripts/content.ts` — injected on every http(s) page. Always injects the recorder iframe, forwards toolbar/`Ctrl+Shift+K` toggle commands into it, uses `pageOptions` from `config.ts` to decide visibility and input selectors, and inserts the returned transcript.
-- `src/recorder/recorder.html` + `src/recorder/transcription.ts` + `src/recorder.ts` — the recorder iframe. Microphone access and the transcription `fetchWithTimeout` call happen here, not in the background.
+- `src/recorder/recorder.html` + `src/recorder/transcription.ts` + `src/recorder.ts` — the recorder iframe. Microphone access and transcription happen here, not in the background. API mode calls the configured endpoint; local mode runs `src/recorder/localWhisper.ts`.
+- `src/recorder/localWhisper.ts` — Transformers.js Whisper pipeline (tiny/base/small, q8, WASM). Decodes recordings to 16 kHz mono, loads/caches the model, auto-detects language, and reports download progress.
 - `src/options/options.ts` — settings page; saves every input change to `storage.sync`.
 - `src/config.ts` — defaults, `ACTIONS` message vocabulary, `pageOptions` (regex + per-site selectors), `getPageOption`, `matchesUrlEntry`.
 - `src/service.ts` — tab/messaging/badge helpers; `browserAction` falls back to `browser.browserAction` for MV2.
@@ -33,6 +34,8 @@ Browser extension (Chrome MV3 + Firefox MV2) that records speech and inserts the
 - `src/manifest.json` uses `{{chrome}}` / `{{firefox}}` keys templated by the Vite plugin; name, description, and version are merged from `package.json`. Manifest paths stay source-relative in `dist/`.
 - Firefox uses MV2: `browser_action` (no popup unless the file exists), string-form `web_accessible_resources`, and `browser_specific_settings.gecko.id`. Don't reuse Chrome-only manifest fields.
 - Toggle commands travel background → content script (`tabs.sendMessage`) → recorder iframe (`window.postMessage`). Use `getExtOrigin()` for extension origins; `new URL('chrome-extension://…').origin` can be `"null"`.
+- Local Whisper needs `'wasm-unsafe-eval'` in the extension CSP and the ONNX Runtime files copied to `wasm/` by `vite.config.js`. Vite also emits duplicate `ort-wasm-*.wasm` files; the build removes them.
+- Local models are fetched from Hugging Face and cached in the browser Cache API. They are pinned to transformers.js 3.8.1; model IDs are `onnx-community/whisper-{tiny,base,small}`. Bump `MIGRATION` when adding settings, as `useLocalWhisper`/`localWhisperModel`/`localWhisperLanguage` did.
 - `@` resolves to `src/` (see `vite.config.js`), though existing imports are relative.
 
 ## Release

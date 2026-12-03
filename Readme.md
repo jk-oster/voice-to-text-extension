@@ -9,18 +9,22 @@ The Voice to Text extension provides an open transcription integration for any w
 - **Text Insertion**: Automatically insert the transcription into the active input field on the page.
 - **Copy to Clipboard**: Automatically copy the transcription to your clipboard for easy pasting.
 - **UI Integration**: Seamlessly injects a recording button into every page, naturally integrated into the UI.
+- **Local Whisper**: Run Whisper entirely in the browser with Transformers.js and ONNX Runtime — no API key and no audio upload. The model is downloaded once and cached.
 - **Customizable**: Customize the transcription endpoint, request form data, button injection, and styling according to your preferences.
 
 ## 💬 Usage
-1. Set your (OpenAI) API key 🔑 in the extension settings.
+1. Open the extension settings and choose a transcription engine: enter an (OpenAI-compatible) API key, or enable **Run Whisper locally in the browser**.
 2. Click on the "record" button 🎙️ on the page or the extension icon in the browser toolbar to start recording (grant microphone usage permission when prompted).
 3. Finish/stop ⏹️ the recording by clicking the button again.
 4. Once the transcription 🔤 is finished, the resulting text will be inserted into the active input field and copied to your clipboard by default.
 
 Use the keyboard ⌨️ shortcut ``Ctrl + Shift + K`` to start ▶️ and stop ⏹️ the recording.
 
+## 🧠 Local Whisper
+Enable local transcription in the settings to keep audio on your machine. The first recording downloads the selected model (Tiny ~41 MB, Base ~77 MB, or Small ~325 MB) from Hugging Face; later recordings reuse the browser cache. Local inference runs on ONNX Runtime WebAssembly, so short prompts work best. Language can be auto-detected or fixed in the settings.
+
 ## 🛡️ Privacy
-This extension utilizes Whisper from OpenAI for transcribing recordings, offering fast transcriptions in a variety of languages. You can customize the API endpoint and key if you have Whisper locally installed or prefer another transcription service. The only data stored permanently in the browser are the extension settings.
+In API mode, recordings are sent to OpenAI Whisper or the custom endpoint you configure, offering fast transcriptions in a variety of languages. In local mode, audio stays in the browser and is processed by a downloaded Whisper model; the only network request is the one-time model download. The only data stored permanently in the browser are the extension settings and the model cache.
 
 ## 🛡️ Extension Permissions
 - **microphone**: Requested at runtime when you start recording.
@@ -29,7 +33,7 @@ This extension utilizes Whisper from OpenAI for transcribing recordings, offerin
 
 ## 🏗️ Development
 - clone this repo
-- install dependencies with `npm install`
+- install dependencies with `ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm install` (the flag skips onnxruntime-node's CUDA download; the browser build does not use it)
 - run `npm run dev` to build the Chrome extension into `dist/chrome` and launch Chromium with the extension loaded
 - use `npm run dev:firefox` for Firefox; it writes to `dist/firefox`
 - if the browser does not launch automatically, open the browser's extension settings, enable developer mode, and load `dist/chrome` (or `dist/firefox`) as an unpacked extension
@@ -46,4 +50,4 @@ This extension utilizes Whisper from OpenAI for transcribing recordings, offerin
 If you need any support feel free to comment in de discussions or open up an issue. You can also contact me though my [website](https://jakobosterberger.com). Contribution, pull requests and suggestions for improvements are very welcome.
 
 ## Credits
-Thank's to OpenAI Whisper for their awesome translation service. Furthermore, kodos to the creator of the Vite Chrome Extension Plugin for enabling fast and easy extension development!
+Thank's to OpenAI Whisper for their awesome translation service. Furthermore, kodos to the creator of the Vite Chrome Extension Plugin for enabling fast and easy extension development! Local transcription is powered by [Transformers.js](https://github.com/huggingface/transformers.js), [ONNX Runtime](https://onnxruntime.ai/), and the quantized [onnx-community Whisper models](https://huggingface.co/onnx-community).

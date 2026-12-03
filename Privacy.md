@@ -4,7 +4,7 @@ This Data Privacy Statement outlines the handling of user data by the Voice to T
 
 ## Collection of User Data:
 
-The Voice to Text Extension may collect user data for the purpose of providing transcription services. This data includes recorded speech and any relevant information necessary for transcribing the audio. The extension explicitly requires users to input their (OpenAI) API key for functionality.
+The Voice to Text Extension processes recorded speech to provide transcription services. In API mode, the extension requires users to input an (OpenAI-compatible) API key and sends the recording to the configured transcription endpoint. In local mode, the recording is processed inside the browser by a downloaded Whisper model; no audio is sent to a server and no API key is required.
 
 ## Use of User Data:
 
@@ -18,8 +18,9 @@ The collected user data is exclusively used for the following purposes:
 
 User data processed by the Voice to Text Extension may be shared with the following parties:
 
-- **OpenAI:** As the extension relies on OpenAI's Whisper for transcription services, user data may be shared with OpenAI in accordance with [their privacy policies](https://openai.com/enterprise-privacy).
-- **Other:** If the user decides to configure a custom transcription Endpoint which is compatible with the OpenAI transcription API then the data will be sent there and shared with whoever is running that endpoint.
+- **OpenAI:** In API mode, as the extension relies on OpenAI's Whisper for transcription services, user data may be shared with OpenAI in accordance with [their privacy policies](https://openai.com/enterprise-privacy).
+- **Other:** In API mode, if the user configures a custom transcription endpoint compatible with the OpenAI transcription API, the data will be sent there and shared with whoever is running that endpoint.
+- **Hugging Face (local mode):** Enabling local transcription downloads model files from Hugging Face. No audio or transcript data is included in that request.
 
 ## Access to Privacy Policy:
 
@@ -29,4 +30,4 @@ It is the user's responsibility to review the privacy policy before using the ex
 
 If you have any concerns or questions regarding the privacy policy, please contact me at [jakobosterberger.com/contact](https://jakobosterberger.com/contact).
 
-*Last updated: 11.10.2024*
+*Last updated: 03.12.2026*
