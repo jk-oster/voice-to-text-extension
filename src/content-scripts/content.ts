@@ -3,6 +3,13 @@ import defaultConfig, { ACTIONS, getPageOption, matchesUrlEntry } from '../confi
 import { getExtOrigin, getExtResUrl } from '../service.js';
 import { loadFromExtStorage } from '../storage.js';
 
+type VisibilityCheck = (options?: {
+    checkOpacity?: boolean;
+    checkVisibilityCSS?: boolean;
+}) => boolean;
+
+const INPUT_TYPES = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'number']);
+
 let recorderIframe: HTMLIFrameElement | null = null;
 let recorderLoaded = false;
 let pendingToggle = false;
@@ -34,12 +41,12 @@ window.addEventListener('message', (event: MessageEvent) => {
     }
 });
 
-let lastFocusedElement: Element | null = document.activeElement;
+let lastFocusedElement: HTMLElement | null = isEditableElement(document.activeElement)
+    ? document.activeElement
+    : null;
 window.addEventListener('focusin', (event: FocusEvent) => {
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    if (target === lastFocusedElement) return;
-    if (target.tagName === 'IFRAME') return;
+    const { target } = event;
+    if (!isEditableElement(target)) return;
 
     lastFocusedElement = target;
 });
@@ -113,60 +120,151 @@ async function insertTextIntoInput(text: string): Promise<void> {
         (await loadFromExtStorage('insertIntoInput')) ?? defaultConfig.insertIntoInput;
     const insertIntoInputIds =
         (await loadFromExtStorage('insertIntoInputIds')) ?? defaultConfig.insertIntoInputIds;
+    const insertIntoInputAllMatches =
+        (await loadFromExtStorage('insertIntoInputAllMatches')) ??
+        defaultConfig.insertIntoInputAllMatches;
     const pageOption = getPageOption(window.location.href);
 
-    const inserted = new Set<Element>();
-    const insertOnce = (element: Element): void => {
-        if (inserted.has(element)) return;
-        inserted.add(element);
-        insert(element, text);
-    };
+    const configuredSelectors = [
+        ...insertIntoInputIds.split(','),
+        ...(pageOption?.inputSelectors ?? []),
+    ];
+    const configuredTargets = collectTargets(configuredSelectors);
+    const targets =
+        configuredTargets.length > 0
+            ? configuredTargets
+            : collectTargets(defaultConfig.defaultInputQuerySelector);
 
-    if (lastFocusedElement && insertIntoInput) {
-        insertOnce(lastFocusedElement);
+    const receivers: HTMLElement[] = [];
+    if (insertIntoInput && isEditableElement(lastFocusedElement) && isVisible(lastFocusedElement)) {
+        receivers.push(lastFocusedElement);
+    }
+    if (insertIntoInputAllMatches) {
+        receivers.push(...targets);
+    } else if (receivers.length === 0 && targets.length > 0) {
+        receivers.push(targets[0]);
     }
 
-    const selectors = new Set(
-        [
-            ...insertIntoInputIds.split(','),
-            ...(pageOption?.inputSelectors ?? []),
-        ]
-            .map((selector) => selector.trim())
-            .filter(Boolean),
-    );
+    new Set(receivers).forEach((element) => insert(element, text));
+}
+
+/**
+ * Resolves selectors to the first layer that yields editable, visible elements.
+ */
+function collectTargets(selectors: string[]): HTMLElement[] {
+    const targets: HTMLElement[] = [];
+    const seen = new Set<Element>();
 
     for (const selector of selectors) {
+        const trimmed = selector.trim();
+        if (!trimmed) continue;
+
+        let matches: NodeListOf<Element>;
         try {
-            document.querySelectorAll(selector).forEach(insertOnce);
+            matches = document.querySelectorAll(trimmed);
         } catch (error) {
-            console.warn(`Invalid input selector: ${selector}`, error);
+            console.warn(`Invalid input selector: ${trimmed}`, error);
+            continue;
+        }
+
+        for (const element of matches) {
+            if (seen.has(element)) continue;
+            if (!isEditableElement(element) || !isVisible(element)) continue;
+            seen.add(element);
+            targets.push(element);
         }
     }
 
-    if (inserted.size === 0) {
-        for (const selector of defaultConfig.defaultInputQuerySelector) {
-            try {
-                document.querySelectorAll(selector).forEach(insertOnce);
-            } catch (error) {
-                console.warn(`Invalid fallback input selector: ${selector}`, error);
-            }
-        }
+    return targets;
+}
+
+function isEditableElement(element: unknown): element is HTMLElement {
+    if (!(element instanceof Element)) return false;
+    if (element instanceof HTMLTextAreaElement) {
+        return !element.disabled && !element.readOnly;
+    }
+    if (element instanceof HTMLInputElement) {
+        return INPUT_TYPES.has(element.type) && !element.disabled && !element.readOnly;
+    }
+    return element instanceof HTMLElement && element.isContentEditable;
+}
+
+function isVisible(element: Element): boolean {
+    if (!(element instanceof HTMLElement) || !element.isConnected) return false;
+
+    const checkVisibility = (element as HTMLElement & { checkVisibility?: VisibilityCheck })
+        .checkVisibility;
+    if (checkVisibility) {
+        return checkVisibility.call(element, { checkOpacity: true, checkVisibilityCSS: true });
+    }
+
+    const { width, height } = element.getBoundingClientRect();
+    return width > 0 && height > 0;
+}
+
+function insert(element: HTMLElement, text: string): void {
+    if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
+        insertIntoTextField(element, text);
+        return;
+    }
+    if (element.isContentEditable) {
+        insertIntoEditable(element, text);
     }
 }
 
-function insert(element: Element, text: string): void {
-    if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
-        const hasText = element.value.trim() !== '';
-        element.value += (hasText ? ' ' : '') + text;
-        element.dispatchEvent(new Event('input', { bubbles: true }));
+function insertIntoTextField(element: HTMLInputElement | HTMLTextAreaElement, text: string): void {
+    const separator = element.value.trim() === '' ? '' : ' ';
+
+    element.focus();
+    setNativeValue(element, element.value + separator + text);
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+
+    const caret = element.value.length;
+    try {
+        element.setSelectionRange(caret, caret);
+    } catch (error) {
+        // Input types without a selection API (number, email, date, ...).
+    }
+}
+
+function insertIntoEditable(element: HTMLElement, text: string): void {
+    const separator = (element.textContent?.trim() ?? '') === '' ? '' : ' ';
+
+    element.focus();
+    placeCaretAtEnd(element);
+
+    if (document.execCommand('insertText', false, separator + text)) return;
+
+    element.textContent += separator + text;
+    element.dispatchEvent(
+        new InputEvent('input', { bubbles: true, data: text, inputType: 'insertText' }),
+    );
+}
+
+function placeCaretAtEnd(element: HTMLElement): void {
+    const selection = window.getSelection();
+    if (!selection) return;
+
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    range.collapse(false);
+    selection.removeAllRanges();
+    selection.addRange(range);
+}
+
+/**
+ * Writes through the prototype setter so controlled inputs (React) notice the change.
+ */
+function setNativeValue(element: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+    const prototype =
+        element instanceof HTMLTextAreaElement
+            ? HTMLTextAreaElement.prototype
+            : HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set;
+
+    if (setter) {
+        setter.call(element, value);
         return;
     }
-
-    if (element instanceof HTMLElement && element.isContentEditable) {
-        const hasText = (element.textContent?.trim() ?? '') !== '';
-        element.textContent += (hasText ? ' ' : '') + text;
-        element.dispatchEvent(
-            new InputEvent('input', { bubbles: true, data: text, inputType: 'insertText' }),
-        );
-    }
+    element.value = value;
 }
