@@ -3,7 +3,7 @@ import type { ExtensionConfig, PageOption, StatusMap } from './types.js';
 /**
  * Bump this whenever the storage schema changes so existing installs run the migration.
  */
-export const MIGRATION = '0.3.0';
+export const MIGRATION = '0.4.0';
 
 export const COLORS = {
     blue: '#236dc9',
@@ -122,6 +122,7 @@ align-items: center;
 center; cursor: pointer;`,
     copyToClipboard: true,
     insertIntoInput: true,
+    insertIntoInputAllMatches: false,
     insertIntoInputIds: '#prompt-textarea',
     showButton: true,
     showButtonSelectedUrls: true,

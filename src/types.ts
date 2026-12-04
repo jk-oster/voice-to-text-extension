@@ -38,6 +38,7 @@ export interface ExtensionConfig {
     btnCss: string;
     copyToClipboard: boolean;
     insertIntoInput: boolean;
+    insertIntoInputAllMatches: boolean;
     insertIntoInputIds: string;
     showButton: boolean;
     showButtonSelectedUrls: boolean;
