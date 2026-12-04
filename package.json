@@ -1,7 +1,7 @@
 {
   "name": "Voice to text",
   "description": "Use your voice as input for your browser on any webpage.",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
