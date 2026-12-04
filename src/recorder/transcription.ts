@@ -225,19 +225,37 @@ async function transcribeWithLocalWhisper(blob: Blob): Promise<string> {
 
 function deliverTranscript(text: string): void {
     console.log('Transcript:', text); // debug-ok: transcript trace
-    window.parent.postMessage({ action: ACTIONS.transcriptReady, text }, '*');
-    copyTextToClipboard(text);
+    void copyTextToClipboard(text).finally(() => {
+        window.parent.postMessage({ action: ACTIONS.transcriptReady, text }, '*');
+    });
 }
 
-function copyTextToClipboard(text: string): void {
-    // Create a temporary textarea element and use the old execCommand API.
+async function copyTextToClipboard(text: string): Promise<void> {
+    const copyToClipboard =
+        (await loadFromExtStorage('copyToClipboard')) ?? defaultConf.copyToClipboard;
+    if (!copyToClipboard) return;
+
+    if (!document.hasFocus()) window.focus();
+
+    try {
+        await navigator.clipboard.writeText(text);
+        return;
+    } catch (error) {
+        console.warn('Clipboard API write failed, falling back to execCommand', error);
+    }
+
+    // Legacy fallback for contexts without the clipboard permission.
     const textarea = document.createElement('textarea');
     textarea.style.position = 'fixed';
     textarea.style.top = '-9999px';
     textarea.style.left = '-9999px';
     textarea.value = text;
     document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand('copy');
-    document.body.removeChild(textarea);
+
+    try {
+        textarea.select();
+        document.execCommand('copy');
+    } finally {
+        document.body.removeChild(textarea);
+    }
 }

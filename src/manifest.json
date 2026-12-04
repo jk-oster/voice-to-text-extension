@@ -70,6 +70,6 @@
       "description": "Toggle Audio Recording"
     }
   },
-  "permissions": ["tabs", "storage"]
+  "permissions": ["tabs", "storage", "clipboardWrite"]
 }
 

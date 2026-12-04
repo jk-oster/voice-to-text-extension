@@ -79,7 +79,7 @@ function postToggleToRecorder(): void {
 async function injectRecorderIframe(): Promise<HTMLIFrameElement> {
     const url = getExtResUrl('src/recorder/recorder.html');
     const iframe = document.createElement('iframe');
-    iframe.allow = 'microphone';
+    iframe.allow = 'microphone; clipboard-write';
     iframe.setAttribute('allowtransparency', 'true');
     iframe.setAttribute('frame-border', '0');
     iframe.style.position = 'fixed';
